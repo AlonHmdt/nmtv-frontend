@@ -629,6 +629,18 @@
 // SUPPORT BUTTON SECTION
 // ============================================================================
 
+// Small version label in the bottom-left corner of the power screen
+.app-version {
+  position: absolute;
+  left: 10px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  font: 400 9px 'Roboto Mono', monospace;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+  user-select: none;
+}
+
 .support-button {
   text-align: center;
   display: flex;

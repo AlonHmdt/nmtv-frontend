@@ -67,6 +67,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   oldTVEnabled = this.queueService.oldTVEnabled;
   showChannelSwitchStatic = signal(true); // Show static when switching channels (starts true for power-on)
   minStaticTimePassed = signal(false); // Track if minimum static time (600ms) has passed
+  captionMask = signal(true); // Black strips over YouTube's title bar and bottom logo row while a new video starts
   showUnmuteMessage = signal(false); // Show "Tap to unmute" message on iOS
   showVintageChannelIndicator = signal(false); // Show vintage channel name in top right corner
   volumeLevel = signal(100); // Volume level from 0-100
@@ -109,7 +110,10 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     touchEnd: this.handleTouchEnd.bind(this),
     visibilityChange: this.handleVisibilityChange.bind(this)
   }
-  private readonly CHANNEL_SWITCH_DELAY_MS = 600; // Minimum duration for static effect visibility
+  // Minimum static on power-on and channel switch. The new video loads and starts playing muted behind it,
+  // so part of YouTube's caption time passes there. Also outlasts the power button's own 1.5s static.
+  private readonly CHANNEL_SWITCH_DELAY_MS = 2000;
+  private readonly CAPTION_MASK_MS = 5000; // How long the caption strips stay once the new video is on screen
   private readonly VOLUME_STEP = 5; // Volume adjustment step (5%)
   private readonly VOLUME_INDICATOR_DURATION = 2000; // Show volume indicator for 2 seconds
 
@@ -190,9 +194,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
       const maxTimePassed = this.maxStaticTimePassed();
 
       // Hide static when video is ready AND minimum time has passed AND (video is playing OR max wait time passed)
-      // The minimum time is now longer (1400ms) to mask the loading/buffering
       if (video && ready && minTimePassed && (isPlaying || maxTimePassed) && untracked(() => this.showChannelSwitchStatic())) {
         this.showChannelSwitchStatic.set(false);
+        this.scheduleCaptionMaskHide();
         // Stop static sound when effect ends
         this.helpersService.stopStaticSound();
 
@@ -287,6 +291,16 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
       clearTimeout(timeoutId);
       this.timeouts.delete(name);
     }
+  }
+
+  // YouTube shows its title bar and logo row for a few seconds when a video starts: keep them covered
+  private showCaptionMask(): void {
+    this.clearNamedTimeout('captionMask');
+    this.captionMask.set(true);
+  }
+
+  private scheduleCaptionMaskHide(): void {
+    this.setNamedTimeout('captionMask', () => this.captionMask.set(false), this.CAPTION_MASK_MS);
   }
 
   private clearAllNamedTimeouts(): void {
@@ -532,6 +546,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.stopPositionUpdates();
 
     this.showChannelSwitchStatic.set(true);
+    this.showCaptionMask();
     this.minStaticTimePassed.set(false);
     this.isVideoPlaying.set(false);
     this.maxStaticTimePassed.set(false);
@@ -723,7 +738,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
             playsinline: 1,
             enablejsapi: 1,
             origin: window.location.origin,
-            mute: 0,  // Unmuted since user clicked power button
+            mute: 1,  // Silent behind the power-on static; the static-hide effect unmutes
             cc_load_policy: 0,  // Disable captions by default (0 = off, 1 = on if available)
             start: startSeconds,
           },
@@ -777,6 +792,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   private setupAudioForPlatform(player: any): void {
     if (this.helpersService.isIOSDevice()) {
       this.setupIOSAudio(player);
+    } else if (this.showChannelSwitchStatic()) {
+      // Stay silent behind the power-on static; the static-hide effect unmutes
+      player.mute();
     } else {
       player.unMute();
     }
@@ -834,6 +852,11 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   private onPlayerStateChange(event: any): void {
     if (event.data === YT.PlayerState.PLAYING) {
       this.isVideoPlaying.set(true);
+      // A song that starts without the static (the next song in the queue): its mask timer starts now.
+      // Behind the static, the static-hide effect starts it instead.
+      if (this.captionMask() && !this.showChannelSwitchStatic() && !this.timeouts.has('captionMask')) {
+        this.scheduleCaptionMaskHide();
+      }
       this.handlePlayingState(event.target);
     } else if (event.data === YT.PlayerState.PAUSED) {
       this.handlePausedState(event.target);
@@ -1123,6 +1146,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     const nextVideo = this.currentVideo();
 
     if (nextVideo && this.player) {
+      this.showCaptionMask();
       this.player.loadVideoById({
         videoId: nextVideo.id
       });
@@ -1146,6 +1170,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const video = this.currentVideo();
     if (video && this.player) {
+      this.showCaptionMask();
       // Load from beginning (no startSeconds parameter)
       this.player.loadVideoById({
         videoId: video.id

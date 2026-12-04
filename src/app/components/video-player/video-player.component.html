@@ -1,6 +1,10 @@
 <div class="video-player-container">
   <div id="youtube-player"></div>
 
+  <!-- Cover YouTube's title bar and bottom logo row while a new video starts -->
+  <div class="caption-mask top" [class.visible]="captionMask()"></div>
+  <div class="caption-mask bottom" [class.visible]="captionMask()"></div>
+
   <!-- Old TV Effect Canvas -->
   <canvas #staticCanvas class="tv-static-canvas" [class.channel-switch]="showChannelSwitchStatic()"
     [class.active]="oldTVEnabled() || showChannelSwitchStatic()"></canvas>

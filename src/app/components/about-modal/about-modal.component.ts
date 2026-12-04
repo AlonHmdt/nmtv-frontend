@@ -5,6 +5,7 @@ import { VideoPlayerControlService } from '../../services/video-player-control.s
 import { ModalStateService } from '../../services/modal-state.service';
 import { HelpersService } from '../../services/helpers.service';
 import { isBackKey } from '../../utils/tv-platform.utils';
+import { APP_VERSION } from '../../app-version';
 
 declare var YT: any;
 
@@ -17,6 +18,7 @@ declare var YT: any;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AboutModalComponent implements OnInit, OnDestroy {
+  protected readonly appVersion = APP_VERSION;
   private videoPlayerControl = inject(VideoPlayerControlService);
   private modalState = inject(ModalStateService);
 

@@ -43,6 +43,33 @@
   }
 }
 
+// Black strips over YouTube's caption areas while a new video starts.
+// Above the iframe, below the song overlay (4) and the logo (20).
+// Heights are YouTube's measured title bar / "More videos" row plus a few pixels:
+// title bar (channel icon, title, channel name) reaches ~54px down at every size;
+// the bottom row reaches ~56px up, and ~68px on wide players (1600px and up; measured not big at 1440px).
+.caption-mask {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background: #000;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+
+  &.top { top: 0; height: 58px; }
+  &.bottom {
+    bottom: 0;
+    height: 60px;
+
+    @media (min-width: 1441px) {
+      height: 72px;
+    }
+  }
+  &.visible { opacity: 1; transition: none; }
+}
+
 // ============================================================================
 // OVERLAYS & CANVAS
 // ============================================================================

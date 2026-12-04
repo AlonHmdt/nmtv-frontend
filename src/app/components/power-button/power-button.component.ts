@@ -4,6 +4,7 @@ import { OldTVEffect } from '../video-player/tv-static-effect';
 import { HelpersService } from '../../services/helpers.service';
 import { ShareLinkService } from '../../services/share-link.service';
 import { SupportersService } from '../../services/supporters.service';
+import { APP_VERSION } from '../../app-version';
 
 @Component({
   selector: 'app-power-button',
@@ -18,6 +19,8 @@ export class PowerButtonComponent {
   private helpersService = inject(HelpersService);
   private shareLinkService = inject(ShareLinkService);
   private supportersService = inject(SupportersService);
+
+  protected readonly appVersion = APP_VERSION;
 
   // A different supporter is thanked on each visit
   protected readonly thankedSupporter = this.supportersService.pickRandom();
