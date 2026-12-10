@@ -14,6 +14,8 @@ import { parseVideoTitle } from '../../utils/share-link.utils';
 
 declare var YT: any;
 
+const AUTO_FETCH_VIDEO_YEAR = false;
+
 @Component({
   selector: 'app-video-player',
   standalone: true,
@@ -1056,6 +1058,10 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private scheduleYearFetch(video: VideoItem | undefined, channel: Channel): void {
+    if (!AUTO_FETCH_VIDEO_YEAR) {
+      return;
+    }
+
     if (!video || channel === Channel.LIVE || channel === Channel.SHOWS || video.isBumper) {
       return;
     }
