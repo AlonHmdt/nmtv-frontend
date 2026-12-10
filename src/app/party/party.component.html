@@ -130,7 +130,7 @@
             <a [href]="info.url" target="_blank" rel="noreferrer">{{info.url}}</a>
             <a [href]="info.qr" download="nmtv-party.png">Save QR</a>
           }
-          <button class="retro-button active" (click)="share()">Share invitation</button>
+          <button class="retro-button active" [disabled]="!invite()" (click)="share()">Share invitation</button>
           <button class="retro-button" (click)="closePanel()">Back to party</button>
         }
         @case('controls'){

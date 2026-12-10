@@ -125,6 +125,8 @@ export class PartyComponent implements OnInit, OnDestroy {
   private active = true;
   private timer?: number;
   private fetching = false;
+  private refreshOnReturn = false;
+  private loadingInviteFor?: Session;
   private mediaPlay = 0;
   private events: Promise<void> = Promise.resolve();
   private exitDecision?: (ok: boolean) => void;
@@ -151,7 +153,23 @@ export class PartyComponent implements OnInit, OnDestroy {
     if(this.panel()==='refresh' && this.state()?.phase==='open') this.sendEvent('pause');
     if(this.host && this.session && !this.invite()) await this.showInvite(false);
     if (!this.active) return;
-    this.timer = window.setInterval(() => void this.poll(), 2000);
+    this.schedulePolling();
+  }
+
+  private schedulePolling() {
+    clearInterval(this.timer);
+    const interval = !this.host && document.hidden ? 15000 : 2000;
+    this.timer = window.setInterval(() => void this.poll(), interval);
+  }
+
+  @HostListener('document:visibilitychange')
+  guestVisibilityChanged() {
+    if (this.host || !this.active || this.timer === undefined) return;
+    this.schedulePolling();
+    if (!document.hidden) {
+      if (this.fetching) this.refreshOnReturn = true;
+      else void this.poll();
+    }
   }
 
   private track(event: string) {
@@ -180,7 +198,7 @@ export class PartyComponent implements OnInit, OnDestroy {
         this.apply(reply.state);
         this.track(this.host ? 'Room Created' : 'Guest Joined');
       }
-      await this.showInvite(false);
+      if (this.host) await this.showInvite(false);
       if (!this.host) localStorage.setItem('party.lastGuest',JSON.stringify({code:this.session!.code,at:Date.now()}));
       if (!this.host) history.replaceState(history.state, '', '/party#' + this.session!.code);
     } catch (error) {
@@ -199,7 +217,9 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
     if (next.deadline !== prev?.deadline) {
       clearTimeout(this.lockTimer);
-      if (next.deadline) this.lockTimer = window.setTimeout(() => void this.poll(), Math.max(0, next.deadline - Date.now() + 20));
+      if (next.deadline) this.lockTimer = window.setTimeout(() => {
+        if (this.host || !document.hidden) void this.poll();
+      }, Math.max(0, next.deadline - Date.now() + 20));
     }
     this.state.set(next);
     const time = this.player.position();
@@ -255,6 +275,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.state.set(null);
     this.panel.set(null);
     this.invite.set(null);
+    this.loadingInviteFor = undefined;
     this.player.dispose();
     this.mediaPlay = 0; this.tuned.set(false);
   }
@@ -278,6 +299,10 @@ export class PartyComponent implements OnInit, OnDestroy {
       if (this.session === session) this.failed(error);
     } finally {
       this.fetching = false;
+      if (this.refreshOnReturn) {
+        this.refreshOnReturn = false;
+        if (this.active && !document.hidden) void this.poll();
+      }
     }
   }
   async vote(choice: number | null) {
@@ -361,17 +386,17 @@ export class PartyComponent implements OnInit, OnDestroy {
     const session = this.session;
     if (!session) return;
     if(open) this.openPanel('invite');
+    if (this.invite() || this.loadingInviteFor === session) return;
+    this.loadingInviteFor = session;
     try {
-      this.invite.set(
-        await request<{ url: string; qr: string }>(
-          session.code + '/invite',
-          'POST',
-          { origin: location.origin },
-          session.token,
-        ),
+      const invite = await request<{ url: string; qr: string }>(
+        session.code + '/invite', 'POST', { origin: location.origin }, session.token,
       );
+      if (this.active && this.session === session) this.invite.set(invite);
     } catch (error) {
-      this.failed(error);
+      if (this.active && this.session === session) this.failed(error);
+    } finally {
+      if (this.loadingInviteFor === session) this.loadingInviteFor = undefined;
     }
   }
   async share() {
