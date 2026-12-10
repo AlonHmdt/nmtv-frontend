@@ -8,6 +8,7 @@ describe('ShareCornerComponent', () => {
   let fixture: ComponentFixture<ShareCornerComponent>;
   let share: jasmine.Spy;
   let isTV: boolean;
+  let isApk: boolean;
 
   function button(): HTMLButtonElement | null {
     return fixture.nativeElement.querySelector('button.share-corner');
@@ -25,7 +26,7 @@ describe('ShareCornerComponent', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: ShareLinkService, useValue: { share } },
-        { provide: HelpersService, useValue: { isTV: () => isTV } }
+        { provide: HelpersService, useValue: { isTV: () => isTV, isAndroidTV: () => isApk } }
       ]
     }).compileComponents();
 
@@ -35,6 +36,7 @@ describe('ShareCornerComponent', () => {
 
   beforeEach(() => {
     isTV = false;
+    isApk = false;
   });
 
   afterEach(() => {
@@ -52,6 +54,14 @@ describe('ShareCornerComponent', () => {
     isTV = true;
     await create();
 
+    expect(button()).toBeNull();
+  });
+
+  it('hides the share corner in the TV APK even with an explicit Party clip', async () => {
+    isTV = isApk = true;
+    await create();
+    fixture.componentRef.setInput('target', {channel: null, origin: 'https://nmtv.online', video: {id: 'dQw4w9WgXcQ'}});
+    await fixture.whenStable();
     expect(button()).toBeNull();
   });
 

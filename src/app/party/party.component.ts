@@ -38,7 +38,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   notice = signal('');
   busy = signal(false);
   invite = signal<{ url: string; qr: string } | null>(null);
-  panel = signal<'invite' | 'controls' | 'exit' | 'refresh' | null>(null);
+  panel = signal<'invite' | 'exit' | 'refresh' | null>(null);
   caption = signal<'now'|'next'|null>(null);
   private revealAt = 0;
   private lockTimer?:number;
@@ -111,11 +111,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.snow?.destroy(); this.snow=undefined; this.tuning.set(false);
   }
   control(action:string) {
-    if (action === 'Volume down') this.adjustVolume(-5);
-    if (action === 'Volume up') this.adjustVolume(5);
-    if (action === 'Mute / unmute') this.toggleMute();
     if(action==='Invite friends') void this.showInvite();
-    if(action==='Vote') this.openPanel('controls');
     if(action==='Shuffle options') this.sendEvent('shake');
     if(action==='Skip video') this.sendEvent('skip');
     if(action==='power' || action==='Exit PARTY MODE') {
@@ -308,7 +304,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   async vote(choice: number | null) {
     const state = this.state(),
       session = this.session;
-    if (!state || !session || this.busy()) return;
+    if (this.host || !state || state.canVote === false || !session || this.busy()) return;
     this.busy.set(true);
     this.notice.set('');
     try {
@@ -421,7 +417,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       if (!(error instanceof DOMException && error.name === 'AbortError')) this.failed(error);
     }
   }
-  openPanel(panel: 'invite' | 'controls' | 'exit' | 'refresh') {
+  openPanel(panel: 'invite' | 'exit' | 'refresh') {
     if (!this.panel()) this.returnFocus = document.activeElement as HTMLElement;
     this.panel.set(panel);
     setTimeout(() => document.querySelector<HTMLButtonElement>('.dialog button')?.focus());

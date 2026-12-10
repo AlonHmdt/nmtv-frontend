@@ -9,6 +9,7 @@ export interface RoomState {
   now: Clip;
   options: string[];
   vote: number | null;
+  canVote?: boolean;
   voteVersion: number;
   deadline: number | null;
   members: number;

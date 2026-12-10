@@ -20,6 +20,7 @@ export class ShareCornerComponent implements OnDestroy {
 
   readonly target = input<ShareTarget>();
   readonly visible = !this.helpersService.isTV();
+  readonly allowPartyShare = !this.helpersService.isAndroidTV();
 
   // Briefly true after the link was copied, so the corner can confirm it
   readonly copied = signal(false);

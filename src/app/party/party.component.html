@@ -81,7 +81,7 @@
             }
             @else { <h2>{{room.now.title}}</h2> }
           </div>
-          @if (room.phase==='open' || room.phase==='paused') {
+          @if (room.canVote !== false && (room.phase==='open' || room.phase==='paused')) {
             <div class="ballot-head"><h3>Pick the next clip</h3><span>{{room.phase==='paused'?'Paused':seconds()===null?'Voting open':seconds()+'s left'}}</span></div>
             <div class="choices retro-inset-panel">
               @for (title of room.options; track $index) {
@@ -132,13 +132,6 @@
           }
           <button class="retro-button active" [disabled]="!invite()" (click)="share()">Share invitation</button>
           <button class="retro-button" (click)="closePanel()">Back to party</button>
-        }
-        @case('controls'){
-          <h2>Pick the next clip</h2>
-          @for(title of state()?.options;track $index){
-            <button class="retro-button" [class.active]="state()?.vote===$index" [disabled]="state()?.phase!=='open'" [attr.aria-pressed]="state()?.vote===$index" (click)="vote($index)">{{title}} {{state()?.vote===$index?'✓':''}}</button>
-          } @empty {<p>Waiting for the next ballot.</p>}
-          <button class="retro-button" (click)="closePanel()">Back to music</button>
         }
         @case('refresh'){
           <h2>End this party?</h2>
