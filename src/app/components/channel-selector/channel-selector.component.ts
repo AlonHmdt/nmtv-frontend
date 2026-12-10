@@ -1,4 +1,4 @@
-import { Component, inject, signal, ViewChild, ChangeDetectionStrategy, output, computed, OnInit, OnDestroy, effect } from '@angular/core';
+import { Component, inject, signal, ViewChild, ChangeDetectionStrategy, output, input, computed, OnInit, OnDestroy, effect } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { YoutubeService } from '../../services/youtube.service';
@@ -37,9 +37,16 @@ declare global {
 export class ChannelSelectorComponent implements OnInit, OnDestroy {
   readonly partyEnabled = environment.partyMode;
   private router = inject(Router);
+  partyRemote = input(false);
+  canShuffle = input(false);
+  partyCommand = output<string>();
+  command(action:string) {
+    this.videoPlayerControl.setMenuOpen(false);
+    this.partyCommand.emit(action);
+  }
   openParty() {
     this.videoPlayerControl.setMenuOpen(false);
-    void this.router.navigateByUrl('/party/host');
+    void this.router.navigateByUrl('/party/host', {state:{partyEnter:true}});
   }
   private queueService = inject(QueueService);
   private helpersService = inject(HelpersService);
@@ -171,6 +178,20 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   }
 
   private handleKeyPress(event: KeyboardEvent): void {
+    const intro = document.querySelector<HTMLDialogElement>('dialog.party-intro[open]');
+    if (intro) {
+      if (isBackKey(event)) { event.preventDefault(); intro.close(); }
+      else if (event.key.startsWith('Arrow')) {
+        event.preventDefault();
+        const buttons = Array.from(intro.querySelectorAll('button'));
+        buttons[document.activeElement === buttons[0] ? 1 : 0].focus();
+      } else if (event.key === 'Enter' && event.target === document) {
+        (document.activeElement as HTMLElement)?.click();
+      }
+      return;
+    }
+    if (this.partyRemote() && !this.isMenuOpen()) return;
+    if (this.partyRemote()) event.stopImmediatePropagation();
     // Escape, or the Back button of a TV remote (Android TV app, Samsung, LG)
     if (isBackKey(event)) {
       // Don't handle if a modal is open - let the modal handle it

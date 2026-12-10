@@ -1,22 +1,30 @@
 <main class="party" [class.host]="host" [class.guest]="!host">
+  <canvas #snow class="snow" [hidden]="!tuning()"></canvas>
   <header>
     <img src="/images/nmtv-logo-200.png" width="74" alt="NMTV">
     <h1>PARTY MODE</h1>
     @if (state(); as room) {
       <span class="members">{{ room.members }} joined</span>
       @if (host) {
-        <button (click)="showInvite()">Invite</button>
-        <button (click)="openPanel('controls')">Menu</button>
+
+        <button (click)="remote.setMenuOpen(true)" aria-label="Open remote">☰</button>
       }
     }
   </header>
   <div #screen class="screen" [hidden]="!host || !state()"></div>
-  @if (!state()) {
+  @if(host && state()) {
+    <div class="tv-touch" (touchstart)="touchStart($event)" (touchend)="touchEnd($event)" (click)="toggleMute()"></div>
+    <app-channel-selector [partyRemote]="true" [canShuffle]="state()?.phase==='open' && !state()?.shaken" (partyCommand)="control($event)" />
+    @if(tuned() && invite(); as info) {
+      <button class="screen-qr" (click)="showInvite()"><img [src]="info.qr" alt="Scan to vote"><b>SCAN TO VOTE</b>{{ state()?.code }}</button>
+    }
+  }
+  @if (!state() && !tuning()) {
     <section class="entry">
       <h2>{{ host ? 'Start a music party' : 'Join a party' }}</h2>
       @if (host) {
         <p>Play NMTV here. Let your friends pick the next song on their phones.</p>
-        <button class="primary" [disabled]="busy()" (click)="enter()">{{ busy() ? 'Tuning in…' : 'Start party' }}</button>
+        <button class="primary" [disabled]="busy()" (click)="tune()">{{ busy() ? 'Tuning in…' : 'Take me to the party' }}</button>
         <button (click)="leave()">Back to NMTV</button>
       } @else {
         <label for="room-code">Room code</label>
@@ -30,7 +38,8 @@
       <h2>{{ room.now.title }}</h2>
       @if (room.phase === 'open' || room.phase === 'paused') {
         <div class="question"><h3>What plays next?</h3><span>{{ room.phase==='paused' ? 'Paused' : seconds()===null ? 'Voting open' : seconds() + 's left' }}</span></div>
-        <div class="choices">
+        @if(host) {<p class="pair">{{ room.options[0] }} · {{ room.options[1] }}</p>}
+        <div class="choices" [hidden]="host">
           @for (title of room.options; track $index) {
             <button [disabled]="busy() || room.phase!=='open'" [attr.aria-pressed]="room.vote===$index"
               [class.selected]="room.vote===$index" (click)="vote($index)">
@@ -70,16 +79,14 @@
             <button (click)="share()">Share invitation</button>
           }
           @case ('controls') {
-            <h2>Party controls</h2>
+            <h2>Pick the next clip</h2>
+            @for (title of state()?.options; track $index) {
+              <button [disabled]="state()?.phase!=='open'" [attr.aria-pressed]="state()?.vote===$index" (click)="vote($index)">{{ title }} {{ state()?.vote===$index ? '✓' : '' }}</button>
+            } @empty { <p>Waiting for the next ballot.</p> }
             <button (click)="closePanel()">Back to music</button>
-            <button (click)="showInvite()">Invite friends</button>
-            <button [disabled]="state()?.phase!=='open' || state()?.shaken" (click)="sendEvent('shake')">Shuffle options</button>
-            <small>{{ state()?.shaken ? 'Used for this song.' : 'Once per song. Replaces the mix and clears votes on the old pair.' }}</small>
-            <button (click)="sendEvent('skip'); closePanel()">Skip current video</button>
-            <button (click)="leave()">End party and return to NMTV</button>
           }
           @case ('exit') {
-            <h2>End this party?</h2><p>Switching channels will disconnect your guests.</p>
+            <h2>End this party?</h2><p>{{ powerExit ? 'Power off the TV and disconnect your guests?' : 'Leaving PARTY MODE will disconnect your guests.' }}</p>
             <button class="primary" (click)="confirmExit(false)">Stay in the party</button>
             <button (click)="confirmExit(true)">End party and leave</button>
           }

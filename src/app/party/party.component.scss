@@ -204,3 +204,20 @@ small,
     font-size: 0.8rem;
   }
 }
+
+.snow {position:fixed;inset:0;width:100%;height:100%;z-index:1010;pointer-events:none}
+.host:has(.screen:not([hidden])) {position:fixed;inset:0;max-width:none;background:black;padding:0;overflow:hidden}
+.host .screen {position:absolute;inset:0;width:100%;height:100%;max-height:none}
+.host header,.host .ballot,.host .screen-qr,.host .notice {position:absolute;z-index:1}
+.host header {top:3%;left:3%;border:none;text-shadow:0 2px 5px black;background:#111a;padding:.45rem;border-radius:5px}
+.host header h1 {font: bold 1rem monospace}
+.host .ballot {bottom:4%;left:3%;max-width:65%;padding:.55rem 1rem;background:#080808bc;border-left:4px solid white;pointer-events:none}
+.host .ballot button {pointer-events:auto}
+.host .choices[hidden] {display:none}
+.host .notice {bottom:1%;left:3%;background:black}
+.host .screen-qr {right:3%;bottom:4%;display:grid;justify-items:center;background:white;color:black;font:bold .8rem monospace;padding:.35rem;border:0}
+.screen-qr img {width:clamp(78px,10vw,145px)}
+.host .entry {margin-top:16vh}
+
+.tv-touch {position:absolute;inset:0;touch-action:none}
+.host .pair {margin:.2rem 0;font-size:.85rem}

@@ -8,13 +8,17 @@ import {
   signal,
   ViewChild,
 } from '@angular/core';
+import { ChannelSelectorComponent } from '../components/channel-selector/channel-selector.component';
+import { OldTVEffect } from '../components/video-player/tv-static-effect';
+import { VideoPlayerControlService } from '../services/video-player-control.service';
+import { HelpersService } from '../services/helpers.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { isBackKey } from '../utils/tv-platform.utils';
 import { PartyError, request, RoomState, Session, Welcome } from './party-api';
 import { PartyPlayer } from './party-player';
 
 @Component({
-  standalone: true,
+  standalone: true, imports:[ChannelSelectorComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
   styleUrl: './party.component.scss',
@@ -31,7 +35,41 @@ export class PartyComponent implements OnInit, OnDestroy {
   panel = signal<'invite' | 'controls' | 'exit' | null>(null);
   seconds = signal<number | null>(null);
   code = location.hash.slice(1).toUpperCase();
+  remote = inject(VideoPlayerControlService);
+  private helpers = inject(HelpersService);
+  tuned = signal(false);
+  tuning = signal(false);
+  private snow?:OldTVEffect;
+  powerExit = false;
+  private swipeStart?: Touch;
+  touchStart(event:TouchEvent) { this.swipeStart=event.touches[0]; }
+  touchEnd(event:TouchEvent) {
+    const start=this.swipeStart, end=event.changedTouches[0];
+    this.swipeStart=undefined;
+    if (!start || !end) return;
+    const dy=end.clientY-start.clientY;
+    if(Math.abs(dy)>65 && Math.abs(dy)>1.5*Math.abs(end.clientX-start.clientX))
+      this.leave(dy<0 ? '/2000s':'/rock');
+  }
+  @ViewChild('snow',{static:true}) canvas!:ElementRef<HTMLCanvasElement>;
   private session?: Session;
+  async tune() {
+    if (this.busy()) return;
+    this.tuning.set(true);
+    this.snow = new OldTVEffect(this.canvas.nativeElement,'channelSwitch');
+    this.snow.start(); this.helpers.playStaticSound();
+    await Promise.all([this.enter(),new Promise(r=>setTimeout(r,800))]);
+    this.snow?.destroy(); this.snow=undefined; this.tuning.set(false);
+  }
+  control(action:string) {
+    if(action==='Invite friends') void this.showInvite();
+    if(action==='Vote') this.openPanel('controls');
+    if(action==='Shuffle options') this.sendEvent('shake');
+    if(action==='Skip video') this.sendEvent('skip');
+    if(action==='power' || action==='Exit PARTY MODE') {
+      this.powerExit=action==='power'; this.leave();
+    }
+  }
   private active = true;
   private timer?: number;
   private fetching = false;
@@ -54,7 +92,9 @@ export class PartyComponent implements OnInit, OnDestroy {
     } else if (/^[A-Z2-9]{6}$/.test(this.code)) {
       await this.enter();
     }
+    if (this.host && !this.session && history.state?.partyEnter) await this.tune();
     await this.poll();
+    if(this.host && this.session && !this.invite()) await this.showInvite(false);
     if (!this.active) return;
     this.timer = window.setInterval(() => void this.poll(), 1500);
   }
@@ -80,7 +120,7 @@ export class PartyComponent implements OnInit, OnDestroy {
         } else localStorage.setItem('party.member.' + this.session.code, reply.token);
         this.apply(reply.state);
       }
-      if (this.host) await this.showInvite();
+      if (this.host) await this.showInvite(false);
       else history.replaceState(history.state, '', '/party#' + this.session!.code);
     } catch (error) {
       this.failed(error);
@@ -93,6 +133,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (!this.active || this.session?.code !== next.code || (this.state()?.version || 0) > next.version)
       return;
     this.state.set(next);
+    if (next.phase==='open' || next.phase==='locked') this.tuned.set(true);
     this.seconds.set(next.deadline ? Math.max(0, Math.ceil((next.deadline - Date.now()) / 1000)) : null);
     if (this.host && next.now.id && this.mediaPlay !== next.play) {
       this.mediaPlay = next.play;
@@ -124,7 +165,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.panel.set(null);
     this.invite.set(null);
     this.player.dispose();
-    this.mediaPlay = 0;
+    this.mediaPlay = 0; this.tuned.set(false);
   }
   private async poll() {
     const session = this.session;
@@ -195,6 +236,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       }
     });
   }
+  toggleMute() { this.player.toggleMute(); }
   resume() {
     const state = this.state();
     if (state?.now.id && state.phase === 'loading') {
@@ -204,10 +246,10 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
     this.player.resume();
   }
-  async showInvite() {
+  async showInvite(open=true) {
     const session = this.session;
     if (!session) return;
-    this.openPanel('invite');
+    if(open) this.openPanel('invite');
     try {
       this.invite.set(
         await request<{ url: string; qr: string }>(
@@ -244,7 +286,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     setTimeout(() => this.returnFocus?.focus());
   }
   leave(target = '/') {
-    void this.router.navigateByUrl(target, { state: { partyResume: !!this.session && this.host } });
+    void this.router.navigateByUrl(target, { state: { partyResume: !!this.session && this.host && !this.powerExit } });
   }
   canLeave(): boolean | Promise<boolean> {
     if (!this.host || !this.session) return true;
@@ -268,13 +310,14 @@ export class PartyComponent implements OnInit, OnDestroy {
         this.busy.set(false);
       }
     }
+    this.powerExit=false;
     this.closePanel();
     this.exitDecision?.(yes);
     this.exitDecision = undefined;
   }
   @HostListener('window:keydown', ['$event'])
   key(event: KeyboardEvent) {
-    if (!this.host) return;
+    if (!this.host || this.remote.isMenuOpen()) return;
     if (!this.state()) {
       if (event.key === 'Enter' && event.target === document) {
         event.preventDefault();
@@ -289,14 +332,15 @@ export class PartyComponent implements OnInit, OnDestroy {
       else this.leave();
     } else if (event.key === ' ' && !this.panel()) {
       event.preventDefault();
-      this.openPanel('controls');
+      event.stopImmediatePropagation(); this.remote.setMenuOpen(true);
     } else if (event.key.startsWith('Arrow')) {
       event.preventDefault();
       if (!this.panel() && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         this.leave(event.key === 'ArrowUp' ? '/rock' : '/2000s');
         return;
       }
-      const scope = this.panel() ? '.dialog' : '.party';
+      if (!this.panel()) { this.player.volume(event.key==='ArrowRight' ? 10 : -10); return; }
+      const scope = '.dialog';
       const buttons = Array.from(
         document.querySelectorAll<HTMLButtonElement>(scope + ' button:not(:disabled)'),
       ).filter((b) => b.offsetParent !== null);
@@ -309,6 +353,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
   }
   ngOnDestroy() {
+    this.snow?.destroy(); this.remote.setMenuOpen(false);
     this.active = false;
     clearInterval(this.timer);
     this.player.dispose();

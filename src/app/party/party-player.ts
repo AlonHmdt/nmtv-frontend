@@ -4,6 +4,11 @@ interface Player {
   getDuration(): number;
   getVideoData(): { video_id?: string };
   getPlayerState(): number;
+  getVolume(): number;
+  setVolume(value:number):void;
+  isMuted():boolean;
+  mute():void;
+  unMute():void;
   playVideo(): void;
   loadVideoById(id: string): void;
 }
@@ -105,6 +110,8 @@ export class PartyPlayer {
   remaining() {
     return this.player ? Math.max(0, this.player.getDuration() - this.player.getCurrentTime()) : 0;
   }
+  volume(delta:number) { if (this.ready && this.player) this.player.setVolume(Math.min(100,Math.max(0,this.player.getVolume()+delta))); }
+  toggleMute() { if(this.ready && this.player) this.player.isMuted()?this.player.unMute():this.player.mute(); }
   resume() {
     this.player?.playVideo();
   }

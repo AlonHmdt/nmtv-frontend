@@ -29,7 +29,7 @@
       </div>
       <div class="power-off-container">
         <div class="green-dot"></div>
-        <button class="power-off-button retro-round-button" (click)="turnOff()" [attr.tabindex]="isMenuOpen() ? 0 : -1"
+        <button class="power-off-button retro-round-button" (click)="partyRemote() ? command('power') : turnOff()" [attr.tabindex]="isMenuOpen() ? 0 : -1"
           aria-label="Power off TV">
           <i class="bi bi-power" aria-hidden="true"></i>
         </button>
@@ -40,6 +40,14 @@
         (keydown.enter)="onStereoClick()">STEREO SOUND</span>
     </div>
 
+    @if (partyRemote()) {
+      <div class="channel-list retro-inset-panel">
+        @for (action of ['Invite friends','Vote','Shuffle options','Skip video','Exit PARTY MODE']; track action) {
+          <button class="channel-item retro-button" [disabled]="action==='Shuffle options' && !canShuffle()"
+            [attr.tabindex]="isMenuOpen() && (action!=='Shuffle options' || canShuffle()) ? 0 : -1" (click)="command(action)">{{ action }}</button>
+        }
+      </div>
+    } @else {
     @if (isSpecialChannelEnabled()) {
     <div class="special-broadcast-slot">
       <button class="special-event-button retro-button" (click)="onSpecialChannelClick()"
@@ -56,7 +64,7 @@
 
     <div class="channel-list retro-inset-panel">
       @if (partyEnabled) {
-      <button class="channel-item retro-button" (click)="openParty()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
+      <button class="channel-item retro-button" (click)="intro.showModal()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
         <span class="channel-icon">🎉</span><span class="channel-name">PARTY MODE</span>
       </button>
       }
@@ -126,8 +134,14 @@
       </button>
       }
     </div>
+    }
   </div>
 
+  <dialog #intro class="party-intro vintage-texture-bg">
+    <h2>PARTY MODE</h2><p>One TV, everyone’s picks. Scan the code on screen and vote for the next music video.</p>
+    <button class="retro-button" autofocus (click)="intro.close(); openParty()">Take me to the party</button>
+    <button class="retro-button" (click)="intro.close()">Stay here</button>
+  </dialog>
   <!-- Modals -->
   <app-settings-modal></app-settings-modal>
   <app-about-modal></app-about-modal>
