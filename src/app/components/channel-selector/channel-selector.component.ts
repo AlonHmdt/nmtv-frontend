@@ -39,6 +39,19 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   partyRemote = input(false);
   canShuffle = input(false);
+  partyQr = input<string>();
+  partyCode = input('');
+  partyLobby = input(false);
+  readonly partyKeys = [
+    { label:'Vote', icon:'🗳️' },
+    { label:'Shuffle options', icon:'🔀' },
+    { label:'Skip video', icon:'⏭️' },
+    { label:'Exit PARTY MODE', icon:'🚪' },
+  ];
+  partyKeyDisabled(label:string) {
+    return (label === 'Shuffle options' && !this.canShuffle()) ||
+      (this.partyLobby() && label !== 'Exit PARTY MODE');
+  }
   partyCommand = output<string>();
   command(action:string) {
     this.videoPlayerControl.setMenuOpen(false);

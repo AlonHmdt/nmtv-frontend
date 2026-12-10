@@ -693,3 +693,10 @@ button:focus-visible,
 .retro-round-button:focus-visible {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08), 0 4px 8px rgba(0, 0, 0, 0.5), inset 2px 2px 4px rgba(255, 255, 255, 0.15), inset -2px -2px 4px rgba(0, 0, 0, 0.5);
 }
+.party-remote-body {overflow:auto;min-height:0}
+.remote-invite {display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:12px;padding:10px;color:#eee}
+.remote-invite img {width:clamp(78px,15vh,125px);border-radius:3px;image-rendering:pixelated}
+.remote-invite h2 {margin:0 0 6px;font:700 17px 'Roboto Mono',monospace}
+.remote-invite span {color:#c6c6c6;font:700 11px 'Roboto Mono',monospace;letter-spacing:.12em}
+.party-keys {grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}
+@media #{$short-landscape} { .party-remote-body {grid-area:1/2/3/3;display:flex;align-items:center;gap:10px}.remote-invite{flex-direction:column;gap:5px;text-align:center;margin:0}.party-keys{padding:8px}.party-keys .channel-item{height:55px} }

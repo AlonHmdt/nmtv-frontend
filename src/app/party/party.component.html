@@ -1,97 +1,125 @@
 <main class="party" [class.host]="host" [class.guest]="!host">
   <canvas #snow class="snow" [hidden]="!tuning()"></canvas>
-  <header>
-    <img src="/images/nmtv-logo-200.png" width="74" alt="NMTV">
-    <h1>PARTY MODE</h1>
-    @if (state(); as room) {
-      <span class="members">{{ room.members }} joined</span>
-      @if (host) {
-
-        <button (click)="remote.setMenuOpen(true)" aria-label="Open remote">☰</button>
-      }
-    }
-  </header>
-  <div #screen class="screen" [hidden]="!host || !state()"></div>
-  @if(host && state()) {
-    <div class="tv-touch" (touchstart)="touchStart($event)" (touchend)="touchEnd($event)" (click)="toggleMute()"></div>
-    <app-channel-selector [partyRemote]="true" [canShuffle]="state()?.phase==='open' && !state()?.shaken" (partyCommand)="control($event)" />
-    @if(tuned() && invite(); as info) {
-      <button class="screen-qr" (click)="showInvite()"><img [src]="info.qr" alt="Scan to vote"><b>SCAN TO VOTE</b>{{ state()?.code }}</button>
-    }
-  }
-  @if (!state() && !tuning()) {
-    <section class="entry">
-      <h2>{{ host ? 'Start a music party' : 'Join a party' }}</h2>
-      @if (host) {
-        <p>Play NMTV here. Let your friends pick the next song on their phones.</p>
-        <button class="primary" [disabled]="busy()" (click)="tune()">{{ busy() ? 'Tuning in…' : 'Take me to the party' }}</button>
-        <button (click)="leave()">Back to NMTV</button>
-      } @else {
-        <label for="room-code">Room code</label>
-        <input #input id="room-code" maxlength="6" [value]="code" (input)="code=input.value.toUpperCase()" (keydown.enter)="enter()" autocomplete="off" autocapitalize="characters">
-        <button class="primary" [disabled]="busy() || code.trim().length!==6" (click)="enter()">Join</button>
-      }
-    </section>
-  } @else if (state(); as room) {
-    <section class="ballot">
-      <div class="onair"><span class="lamp"></span> {{ room.now.bumper ? 'STATION BREAK' : 'ON AIR' }}</div>
-      <h2>{{ room.now.title }}</h2>
-      @if (room.phase === 'open' || room.phase === 'paused') {
-        <div class="question"><h3>What plays next?</h3><span>{{ room.phase==='paused' ? 'Paused' : seconds()===null ? 'Voting open' : seconds() + 's left' }}</span></div>
-        @if(host) {<p class="pair">{{ room.options[0] }} · {{ room.options[1] }}</p>}
-        <div class="choices" [hidden]="host">
-          @for (title of room.options; track $index) {
-            <button [disabled]="busy() || room.phase!=='open'" [attr.aria-pressed]="room.vote===$index"
-              [class.selected]="room.vote===$index" (click)="vote($index)">
-              <b>{{ $index===0?'A':'B' }}</b><span>{{ title }}</span>@if (room.vote===$index) {<strong>✓</strong>}
-            </button>
-          }
+  <div #screen class="screen" [hidden]="!host || !state() || state()?.phase==='lobby'"></div>
+  @if (state(); as room) {
+    @if (host) {
+      <div class="tv-touch" (touchstart)="touchStart($event)" (touchend)="touchEnd($event)" (click)="toggleMute()"></div>
+      <div class="nmtv-logo-container">
+        <div class="logo-channel-group">
+          <div class="nmtv-logo-wrap">
+            <img src="/images/nmtv-logo-300.png" srcset="/images/nmtv-logo-200.png 200w, /images/nmtv-logo-300.png 300w" sizes="100px" alt="NMTV" class="nmtv-logo">
+          </div>
+          <div class="channel-info-row"><div class="channel-badge">🎉 PARTY MODE</div></div>
+          <button class="header-menu-btn" (click)="remote.setMenuOpen(true)" aria-label="Open remote"><i class="bi bi-list" aria-hidden="true"></i></button>
         </div>
-        @if (room.vote!==null) {
-          <div class="receipt" aria-live="polite">Vote counted <button [disabled]="busy() || room.phase!=='open'" (click)="vote(null)">Undo</button></div>
-        }
+        <div class="playlist-name-badge">{{room.guests}} {{room.guests===1?'guest':'guests'}} connected</div>
+      </div>
+      <app-channel-selector [partyRemote]="true" [partyQr]="invite()?.qr" [partyCode]="room.code"
+        [partyLobby]="room.phase==='lobby'" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />
+      @if (room.phase==='lobby') {
+        <section class="lobby-stage">
+          <div class="lobby-card vintage-texture-bg">
+            <h1>Join the party</h1>
+            @if (invite(); as info) { <img class="lobby-qr" [src]="info.qr" alt="Scan to join the party"> }
+            <div class="room-code">ROOM <strong>{{room.code}}</strong></div>
+            <output class="guest-counter" aria-live="polite"><strong>{{room.guests}}</strong> {{room.guests===1?'guest':'guests'}} ready</output>
+            <button class="retro-button active begin party-begin" (click)="sendEvent('begin')">▶ Start the music</button>
+          </div>
+        </section>
       } @else if (room.phase==='stalled') {
-        <p>Playback is having trouble. Waiting for the host.</p>
-        @if (host) {<button (click)="sendEvent('retry')">Try again</button>}
-      } @else if (room.result; as result) {
-        <p class="result">{{ result.counts[0]+result.counts[1]===0 ? 'Next in the mix' : result.tied ? 'Tie · first in the mix' : 'Selected by the room' }} · <b>{{ result.title }}</b> ({{ result.counts[0] }}–{{ result.counts[1] }})</p>
+        <div class="playback-help"><p>Playback interrupted</p><button class="retro-button" (click)="sendEvent('retry')">Try again</button></div>
       } @else {
-        <p>{{ room.now.bumper ? 'The next song follows this break.' : room.phase==='linear' ? 'Continuing the mix.' : 'Waiting for playback…' }}</p>
+        @if (caption()==='now' && !room.now.bumper) {
+          <div class="overlay playing-now"><div class="overlay-content">
+            <div class="label">Playing now</div><div class="title">{{room.now.title}}</div>
+          </div></div>
+        }
+        @if (caption()==='next' && room.result; as result) {
+          <div class="overlay playing-next"><div class="overlay-content">
+            <div class="label">Coming up next</div><div class="title">{{result.title}}</div>
+            <div class="vote-tally">
+              @for (i of [result.winner, 1-result.winner]; track i) {
+                <div><span>{{result.titles[i]}}</span><b>{{result.counts[i]}} {{result.counts[i]===1?'vote':'votes'}}</b></div>
+              }
+            </div>
+          </div></div>
+        }
+        @if (room.phase==='loading'||room.phase==='paused') {
+          <button class="retro-button playback-help" (click)="resume()">▶ Play / resume</button>
+        }
       }
-      @if (host && (room.phase==='loading'||room.phase==='paused'||room.phase==='break')) {
-        <button (click)="resume()">Play / resume</button>
-      }
+    } @else {
+      <section class="guest-stage">
+        <div class="guest-remote vintage-texture-bg">
+          <header class="handset-head"><img src="/images/nmtv-logo-200.png" alt="NMTV"><h1>PARTY MODE</h1></header>
+          <div class="remote-display" aria-live="polite">
+            <div class="display-head"><span class="lamp"></span>{{room.phase==='lobby'?'CONNECTED':'ON AIR'}}<small>{{room.code}}</small></div>
+            @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{room.guests}} {{room.guests===1?'guest':'guests'}} ready</p> }
+            @else { <h2>{{room.now.title}}</h2> }
+          </div>
+          @if (room.phase==='open' || room.phase==='paused') {
+            <div class="ballot-head"><h3>Pick the next clip</h3><span>{{room.phase==='paused'?'Paused':seconds()===null?'Voting open':seconds()+'s left'}}</span></div>
+            <div class="choices retro-inset-panel">
+              @for (title of room.options; track $index) {
+                <button class="retro-button choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||room.phase!=='open'" (click)="vote($index)">
+                  <b>{{$index===0?'A':'B'}}</b><span>{{title}}</span>@if(room.vote===$index){<strong>✓</strong>}
+                </button>
+              }
+            </div>
+            @if(room.vote!==null){<div class="receipt"><span aria-live="polite">✓ Vote counted</span><button (click)="vote(null)" [disabled]="busy()||room.phase!=='open'">Undo</button></div>}
+          } @else if(room.result; as result) {
+            <div class="guest-result"><h3>Coming up next</h3><p>{{result.title}}</p></div>
+          } @else if(room.phase==='stalled') {<p>Waiting for the host to resume playback.</p>}
+          <button class="retro-button invite-key" (click)="showInvite()"><span aria-hidden="true">📲</span> Invite friends</button>
+        </div>
+      </section>
+    }
+    @if(clipUrl(); as link){<app-share-corner [url]="link" />}
+    <app-support-corner />
+  } @else if (!tuning()) {
+    <section class="guest-stage">
+      <div class="guest-remote vintage-texture-bg">
+        <header class="handset-head"><img src="/images/nmtv-logo-200.png" alt="NMTV"><h1>PARTY MODE</h1></header>
+        @if(host){
+          <h2>Start a music party</h2><p>Let your friends pick the next music video from their phones.</p>
+          <button class="retro-button active" [disabled]="busy()" (click)="tune()">Take me to the party</button>
+          <button class="retro-button" (click)="leave()">Back to NMTV</button>
+        } @else {
+          <label for="room-code">Room code</label>
+          <input #input id="room-code" maxlength="6" [value]="code" (input)="code=input.value.toUpperCase()" (keydown.enter)="enter()" autocomplete="off" autocapitalize="characters">
+          <button class="retro-button active" [disabled]="busy() || code.trim().length!==6" (click)="enter()">Join party</button>
+        }
+      </div>
     </section>
   }
-  @if (notice()) {<p class="notice" role="status">{{ notice() }}</p>}
+  @if (notice()) { <p class="notice" role="status">{{notice()}}</p> }
   @if (panel(); as view) {
-    <div class="backdrop">
-      <section class="dialog" role="dialog" aria-modal="true" [attr.aria-label]="view">
-        @switch (view) {
-          @case ('invite') {
-            <h2>Join this party</h2>
-            @if (invite(); as info) {
-              <img class="qr" [src]="info.qr" alt="Scan to join the party">
-              <strong class="code">{{ state()?.code }}</strong>
-              <a [href]="info.url" target="_blank" rel="noreferrer">{{ info.url }}</a>
-            }
-            <button class="primary" (click)="closePanel()">Back to music</button>
-            <button (click)="share()">Share invitation</button>
+    <div class="backdrop"><section class="dialog vintage-texture-bg" role="dialog" aria-modal="true" [attr.aria-label]="view">
+      @switch(view){
+        @case('invite'){
+          <h2>Invite friends</h2>
+          @if(invite(); as info){
+            <img class="dialog-qr" [src]="info.qr" alt="Scan to join the party">
+            <div class="room-code">ROOM <strong>{{state()?.code}}</strong></div>
+            <a [href]="info.url" target="_blank" rel="noreferrer">{{info.url}}</a>
+            <a [href]="info.qr" download="nmtv-party.png">Save QR</a>
           }
-          @case ('controls') {
-            <h2>Pick the next clip</h2>
-            @for (title of state()?.options; track $index) {
-              <button [disabled]="state()?.phase!=='open'" [attr.aria-pressed]="state()?.vote===$index" (click)="vote($index)">{{ title }} {{ state()?.vote===$index ? '✓' : '' }}</button>
-            } @empty { <p>Waiting for the next ballot.</p> }
-            <button (click)="closePanel()">Back to music</button>
-          }
-          @case ('exit') {
-            <h2>End this party?</h2><p>{{ powerExit ? 'Power off the TV and disconnect your guests?' : 'Leaving PARTY MODE will disconnect your guests.' }}</p>
-            <button class="primary" (click)="confirmExit(false)">Stay in the party</button>
-            <button (click)="confirmExit(true)">End party and leave</button>
-          }
+          <button class="retro-button active" (click)="share()">Share invitation</button>
+          <button class="retro-button" (click)="closePanel()">Back to party</button>
         }
-      </section>
-    </div>
+        @case('controls'){
+          <h2>Pick the next clip</h2>
+          @for(title of state()?.options;track $index){
+            <button class="retro-button" [class.active]="state()?.vote===$index" [disabled]="state()?.phase!=='open'" [attr.aria-pressed]="state()?.vote===$index" (click)="vote($index)">{{title}} {{state()?.vote===$index?'✓':''}}</button>
+          } @empty {<p>Waiting for the next ballot.</p>}
+          <button class="retro-button" (click)="closePanel()">Back to music</button>
+        }
+        @case('exit'){
+          <h2>End this party?</h2><p>{{powerExit ? 'Power off the TV and disconnect your guests?' : 'Leaving PARTY MODE will disconnect your guests.'}}</p>
+          <button class="retro-button active" (click)="confirmExit(false)">Stay in the party</button>
+          <button class="retro-button" (click)="confirmExit(true)">End party and leave</button>
+        }
+      }
+    </section></div>
   }
 </main>

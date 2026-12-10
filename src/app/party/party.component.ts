@@ -8,6 +8,8 @@ import {
   signal,
   ViewChild,
 } from '@angular/core';
+import { ShareCornerComponent } from '../components/share-corner/share-corner.component';
+import { SupportCornerComponent } from '../components/support-corner/support-corner.component';
 import { ChannelSelectorComponent } from '../components/channel-selector/channel-selector.component';
 import { OldTVEffect } from '../components/video-player/tv-static-effect';
 import { VideoPlayerControlService } from '../services/video-player-control.service';
@@ -18,7 +20,7 @@ import { PartyError, request, RoomState, Session, Welcome } from './party-api';
 import { PartyPlayer } from './party-player';
 
 @Component({
-  standalone: true, imports:[ChannelSelectorComponent],
+  standalone: true, imports:[ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
   styleUrl: './party.component.scss',
@@ -33,6 +35,13 @@ export class PartyComponent implements OnInit, OnDestroy {
   busy = signal(false);
   invite = signal<{ url: string; qr: string } | null>(null);
   panel = signal<'invite' | 'controls' | 'exit' | null>(null);
+  caption = signal<'now'|'next'|null>(null);
+  private revealAt = 0;
+  private lockTimer?:number;
+  clipUrl() {
+    const room = this.state();
+    return room?.now.id && !room.now.bumper ? 'https://nmtv.online/?v=' + encodeURIComponent(room.now.id) : '';
+  }
   seconds = signal<number | null>(null);
   code = location.hash.slice(1).toUpperCase();
   remote = inject(VideoPlayerControlService);
@@ -120,8 +129,8 @@ export class PartyComponent implements OnInit, OnDestroy {
         } else localStorage.setItem('party.member.' + this.session.code, reply.token);
         this.apply(reply.state);
       }
-      if (this.host) await this.showInvite(false);
-      else history.replaceState(history.state, '', '/party#' + this.session!.code);
+      await this.showInvite(false);
+      if (!this.host) history.replaceState(history.state, '', '/party#' + this.session!.code);
     } catch (error) {
       this.failed(error);
     } finally {
@@ -132,10 +141,27 @@ export class PartyComponent implements OnInit, OnDestroy {
   private apply(next: RoomState) {
     if (!this.active || this.session?.code !== next.code || (this.state()?.version || 0) > next.version)
       return;
+    const prev = this.state();
+    if (next.phase === 'locked' && (prev?.phase !== 'locked' || prev.play !== next.play)) {
+      this.revealAt = this.player.position();
+    }
+    if (this.host && next.deadline !== prev?.deadline) {
+      clearTimeout(this.lockTimer);
+      if (next.deadline) this.lockTimer = window.setTimeout(() => void this.poll(), Math.max(0, next.deadline - Date.now() + 20));
+    }
     this.state.set(next);
+    const time = this.player.position();
+    const remaining = this.player.remaining();
+    const nowTitle = (time >= 10 && time < 20) || (time + remaining > 60 && remaining <= 50 && remaining > 29.5);
+    this.caption.set(!this.host || next.now.bumper ? null :
+      next.phase === 'locked' && time - this.revealAt < 10 ? 'next' :
+      ['open','linear','paused'].includes(next.phase) && nowTitle ? 'now' : null);
+    if (next.phase === 'lobby' && prev?.phase !== 'lobby' && this.host)
+      setTimeout(() => document.querySelector<HTMLButtonElement>('.party-begin')?.focus());
+
     if (next.phase==='open' || next.phase==='locked') this.tuned.set(true);
     this.seconds.set(next.deadline ? Math.max(0, Math.ceil((next.deadline - Date.now()) / 1000)) : null);
-    if (this.host && next.now.id && this.mediaPlay !== next.play) {
+    if (this.host && next.phase !== 'lobby' && next.now.id && this.mediaPlay !== next.play) {
       this.mediaPlay = next.play;
       let seconds = 0;
       try {
@@ -175,6 +201,8 @@ export class PartyComponent implements OnInit, OnDestroy {
       const state = await request<RoomState>(session.code + '/state', 'GET', undefined, session.token);
       if (this.session === session) {
         this.apply(state);
+        if (this.host && state.phase === 'open' && !state.deadline && this.player.remaining() > 0)
+          this.sendEvent('playing', state.play, this.player.remaining());
         if (this.host && this.player.position() > 0)
           sessionStorage.setItem(
             'party.position',
@@ -267,11 +295,20 @@ export class PartyComponent implements OnInit, OnDestroy {
     const url = this.invite()?.url;
     if (!url) return;
     try {
-      if (navigator.share) await navigator.share({ url, title: 'Join my NMTV party' });
+      if (navigator.share) {
+        const qr = this.invite()?.qr;
+        if (qr && navigator.canShare) {
+          const blob = await (await fetch(qr)).blob();
+          const file = new File([blob],'nmtv-party.png',{type:'image/png'});
+          const data = {files:[file],url,title:'Join my NMTV party'};
+          if (navigator.canShare(data)) { await navigator.share(data); return; }
+        }
+        await navigator.share({url,title:'Join my NMTV party'});
+      }
       else if (navigator.clipboard) {
         await navigator.clipboard.writeText(url);
         this.notice.set('Link copied');
-      } else this.notice.set('Copy the invitation link shown above.');
+      } else this.openPanel('invite');
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) this.failed(error);
     }
@@ -335,6 +372,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       event.stopImmediatePropagation(); this.remote.setMenuOpen(true);
     } else if (event.key.startsWith('Arrow')) {
       event.preventDefault();
+      if (!this.panel() && this.state()?.phase==='lobby') { document.querySelector<HTMLButtonElement>('.party-begin')?.focus(); return; }
       if (!this.panel() && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         this.leave(event.key === 'ArrowUp' ? '/rock' : '/2000s');
         return;
@@ -356,6 +394,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.snow?.destroy(); this.remote.setMenuOpen(false);
     this.active = false;
     clearInterval(this.timer);
+    clearTimeout(this.lockTimer);
     this.player.dispose();
   }
 }

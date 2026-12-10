@@ -147,6 +147,17 @@ export class ShareLinkService {
     }
   }
 
+  async shareUrl(url:string):Promise<ShareResult> {
+    if (this.hasNativeShare()) return this.shareNative(url);
+    if (navigator.clipboard) {
+      const result = await this.copyLink(url);
+      if (result === 'copied') return result;
+    }
+    // Local Wi-Fi HTTP pages may have neither Web Share nor the Clipboard API.
+    window.prompt('Copy this clip link', url);
+    return 'cancelled';
+  }
+
   private async shareNative(url: string): Promise<ShareResult> {
     try {
       await navigator.share({

@@ -41,11 +41,20 @@
     </div>
 
     @if (partyRemote()) {
-      <div class="channel-list retro-inset-panel">
-        @for (action of ['Invite friends','Vote','Shuffle options','Skip video','Exit PARTY MODE']; track action) {
-          <button class="channel-item retro-button" [disabled]="action==='Shuffle options' && !canShuffle()"
-            [attr.tabindex]="isMenuOpen() && (action!=='Shuffle options' || canShuffle()) ? 0 : -1" (click)="command(action)">{{ action }}</button>
-        }
+      <div class="party-remote-body">
+        <section class="remote-invite retro-inset-panel">
+          @if(partyQr(); as qr){<img [src]="qr" alt="Scan to join this party">}
+          <div><h2>Scan to join</h2><span>ROOM {{partyCode()}}</span></div>
+        </section>
+        <div class="channel-list retro-inset-panel party-keys">
+          @for (action of partyKeys; track action.label) {
+            <button class="channel-item retro-button" [disabled]="partyKeyDisabled(action.label)"
+              [attr.tabindex]="isMenuOpen() && !partyKeyDisabled(action.label) ? 0 : -1" (click)="command(action.label)">
+              <span class="channel-icon" aria-hidden="true">{{action.icon}}</span>
+              <span class="channel-name">{{action.label}}</span>
+            </button>
+          }
+        </div>
       </div>
     } @else {
     @if (isSpecialChannelEnabled()) {

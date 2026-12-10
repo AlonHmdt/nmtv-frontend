@@ -1,4 +1,4 @@
-@if (visible) {
+@if (url() === undefined ? visible : !!url()) {
 <button type="button" class="share-corner" [class.copied]="copied()" (click)="onClick()"
   aria-label="Share what's playing">
   <span class="label" aria-hidden="true">

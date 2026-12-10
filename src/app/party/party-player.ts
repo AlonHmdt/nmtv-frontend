@@ -80,7 +80,7 @@ export class PartyPlayer {
     this.player = new yt.Player(slot, {
       host: 'https://www.youtube-nocookie.com',
       videoId: id,
-      playerVars: { start: Math.floor(start), autoplay: 1, playsinline: 1, rel: 0, origin: location.origin },
+      playerVars: { start: Math.floor(start), autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, rel: 0, origin: location.origin },
       events: {
         onReady: ({ target }) => {
           if (target === this.player) {
@@ -108,7 +108,8 @@ export class PartyPlayer {
     return this.player?.getVideoData?.()?.video_id === this.id ? this.player.getCurrentTime() : 0;
   }
   remaining() {
-    return this.player ? Math.max(0, this.player.getDuration() - this.player.getCurrentTime()) : 0;
+    return this.ready && this.player?.getVideoData?.()?.video_id === this.id
+      ? Math.max(0, this.player.getDuration() - this.player.getCurrentTime()) : 0;
   }
   volume(delta:number) { if (this.ready && this.player) this.player.setVolume(Math.min(100,Math.max(0,this.player.getVolume()+delta))); }
   toggleMute() { if(this.ready && this.player) this.player.isMuted()?this.player.unMute():this.player.mute(); }

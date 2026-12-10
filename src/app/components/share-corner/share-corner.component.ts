@@ -1,4 +1,4 @@
-import { Component, inject, signal, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
+import { Component, inject, input, signal, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
 import { HelpersService } from '../../services/helpers.service';
 import { ShareLinkService } from '../../services/share-link.service';
 
@@ -18,6 +18,7 @@ export class ShareCornerComponent implements OnDestroy {
   private helpersService = inject(HelpersService);
   private shareLinkService = inject(ShareLinkService);
 
+  readonly url = input<string>();
   readonly visible = !this.helpersService.isTV();
 
   // Briefly true after the link was copied, so the corner can confirm it
@@ -26,7 +27,7 @@ export class ShareCornerComponent implements OnDestroy {
 
   async onClick(): Promise<void> {
     // The service reports the analytics event, including the outcome
-    const result = await this.shareLinkService.share('corner');
+    const result = this.url() ? await this.shareLinkService.shareUrl(this.url()!) : await this.shareLinkService.share('corner');
 
     if (result === 'copied') {
       this.copied.set(true);

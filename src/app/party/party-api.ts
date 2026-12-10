@@ -3,14 +3,15 @@ export interface RoomState {
   version: number;
   play: number;
   round: number;
-  phase: 'loading' | 'break' | 'open' | 'paused' | 'locked' | 'linear' | 'stalled';
+  phase: 'lobby' | 'loading' | 'break' | 'open' | 'paused' | 'locked' | 'linear' | 'stalled';
   now: { id?: string; title: string; bumper?: boolean };
   options: string[];
   vote: number | null;
   voteVersion: number;
   deadline: number | null;
   members: number;
-  result: { title: string; counts: number[]; tied: boolean } | null;
+  guests: number;
+  result: { title: string; counts: number[]; titles:string[]; winner:number; tied: boolean } | null;
   shaken: boolean;
 }
 export interface Session {
