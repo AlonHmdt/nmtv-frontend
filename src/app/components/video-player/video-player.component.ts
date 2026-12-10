@@ -79,6 +79,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   private apiReady = signal(false);
   private overlaysStarted = false;
   private isFirstVideo = true; // Track if this is the first video (startup or channel change)
+  private captionsHiddenForVideoId: string | null = null; // Captions are turned off once per video
   private firstVideoStartSeconds = 0; // Where the first video was started (random mid-song point)
   private sharedClipRestarted = false; // A too-short shared clip is replayed from the start only once
 
@@ -113,6 +114,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   // Minimum static on power-on and channel switch. The new video loads and starts playing muted behind it,
   // so part of YouTube's caption time passes there. Also outlasts the power button's own 1.5s static.
   private readonly CHANNEL_SWITCH_DELAY_MS = 2000;
+  private readonly PLAYBACK_NUDGE_DELAYS_MS = [500, 1500, 3000, 6000]; // When to nudge a slow start
   private readonly CAPTION_MASK_MS = 5000; // How long the caption strips stay once the new video is on screen
   private readonly VOLUME_STEP = 5; // Volume adjustment step (5%)
   private readonly VOLUME_INDICATOR_DURATION = 2000; // Show volume indicator for 2 seconds
@@ -776,6 +778,8 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
    * The captions module can load a moment after playback starts, so repeat once shortly after.
    */
   private hideCaptions(player: any): void {
+    this.captionsHiddenForVideoId = this.currentVideo()?.id ?? null;
+
     const disable = () => {
       try {
         player.setOption?.('captions', 'track', {});
@@ -811,33 +815,34 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     }, 1000);
   }
 
+  /**
+   * Start playback and nudge it a few times if it hasn't started yet.
+   * Only ever calls playVideo: reloading the clip here restarted it on slow TVs
+   * that simply needed more than a few seconds to begin.
+   */
   private startPlaybackWithRetries(player: any): void {
     player.playVideo();
 
-    const retryPlayback = (delay: number, attempt: number = 1) => {
-      setTimeout(() => {
-        const state = player.getPlayerState();
+    for (const delay of this.PLAYBACK_NUDGE_DELAYS_MS) {
+      this.setNamedTimeout(`playbackNudge${delay}`, () => this.nudgePlayback(player), delay);
+    }
+  }
 
-        // If not playing or buffering, try to recover
-        if (state !== YT.PlayerState.PLAYING && state !== YT.PlayerState.BUFFERING) {
-          if (attempt >= 3) {
-            // On final attempt, reload the video
-            const currentVid = this.currentVideo();
-            if (currentVid) {
-              player.loadVideoById({
-                videoId: currentVid.id
-              });
-            }
-          } else {
-            player.playVideo();
-          }
-        }
-      }, delay);
-    };
+  /** Calls playVideo if the player is stuck before playing (unstarted, cued or paused) */
+  private nudgePlayback(player: any): void {
+    try {
+      const state = player.getPlayerState();
+      const stuck =
+        state === YT.PlayerState.UNSTARTED ||
+        state === YT.PlayerState.CUED ||
+        state === YT.PlayerState.PAUSED;
 
-    retryPlayback(500, 1);
-    retryPlayback(1500, 2);
-    retryPlayback(3000, 3);
+      if (stuck && !this.videoPlayerControl.shouldPause()) {
+        player.playVideo();
+      }
+    } catch (e) {
+      // Player not ready yet - the next nudge will try again
+    }
   }
 
   private unmuteIfNeeded(): void {
@@ -919,8 +924,12 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   private handlePlayingState(player: any): void {
     this.loadAttempts = 0;
 
-    // YouTube re-applies caption preferences on every loaded video, so turn them off each time
-    this.hideCaptions(player);
+    // YouTube re-applies caption preferences on every loaded video, so turn them off once per video.
+    // Not on every PLAYING event: that also fires after each buffering stall, and reloading
+    // the captions module then made YouTube's captions flicker.
+    if (this.captionsHiddenForVideoId !== this.currentVideo()?.id) {
+      this.hideCaptions(player);
+    }
 
     // Must run before the overlays and year lookup are set up below
     this.fillSharedClipDetails(player);
@@ -1084,10 +1093,13 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    // For other errors, retry once
+    // For other errors (2, 5 - often the TV's player, not the video), retry once,
+    // then skip without reporting: they don't prove the video is broken for everyone
     this.loadAttempts++;
     if (this.loadAttempts >= 2) {
-      this.handleUnavailableVideo(event.data);
+      if (currentVideo) {
+        this.skipToNextVideo(currentVideo);
+      }
     } else {
       setTimeout(() => {
         if (this.player && currentVideo) {
