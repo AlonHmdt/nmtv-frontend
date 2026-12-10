@@ -9,7 +9,12 @@
     <div class="remote-header">
       <div class="brand-logo-container">
         <div class="logo-wrapper">
-          <img [src]="easterEggService.isUnlocked() ? 'images/nmtv-logo-old.png' : 'images/nmtv-logo.png'" alt="NMTV" class="brand-logo" (click)="onLogoClick()"
+          <!-- Pre-shrunk copies: the full-size PNG looks jagged when scaled down to ~40px tall -->
+          <img [src]="easterEggService.isUnlocked() ? 'images/nmtv-logo-old-200.png' : 'images/nmtv-logo-200.png'"
+            [attr.srcset]="easterEggService.isUnlocked()
+              ? 'images/nmtv-logo-old-200.png 200w, images/nmtv-logo-old-300.png 300w'
+              : 'images/nmtv-logo-200.png 200w, images/nmtv-logo-300.png 300w'"
+            sizes="60px" alt="NMTV" class="brand-logo" (click)="onLogoClick()"
             [attr.tabindex]="isMenuOpen() ? 0 : -1" (keydown.enter)="onLogoClick()"
             [class.clickable]="easterEggService.isUnlocked()">
 
