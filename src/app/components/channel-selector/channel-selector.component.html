@@ -42,10 +42,7 @@
 
     @if (partyRemote()) {
       <div class="party-remote-body">
-        <section class="remote-invite retro-inset-panel">
-          @if(partyQr(); as qr){<img [src]="qr" alt="Scan to join this party">}
-          <div><h2>Scan to join</h2><span>ROOM {{partyCode()}}</span></div>
-        </section>
+        <app-party-invite class="remote-invite retro-inset-panel" [qr]="partyQr()" [code]="partyCode()" />
         <div class="channel-list retro-inset-panel party-keys">
           @for (action of partyKeys; track action.label) {
             <button class="channel-item retro-button" [disabled]="partyKeyDisabled(action.label)"
@@ -72,11 +69,6 @@
     }
 
     <div class="channel-list retro-inset-panel">
-      @if (partyEnabled) {
-      <button class="channel-item retro-button" (click)="intro.showModal()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
-        <span class="channel-icon">🎉</span><span class="channel-name">PARTY MODE</span>
-      </button>
-      }
       @for (channel of channels(); track channel.id) {
       <button class="channel-item retro-button" [class.active]="isActive(channel.id)"
         (click)="selectChannel(channel.id)" [attr.tabindex]="isMenuOpen() ? 0 : -1">
@@ -87,6 +79,11 @@
     </div>
 
     <div class="menu-actions">
+      @if (partyEnabled) {
+      <button class="party-mode-key retro-button" (click)="intro.showModal()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
+        <span aria-hidden="true">🎉</span> Party Mode
+      </button>
+      }
       <button class="settings-button retro-button" (click)="openSettings()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
         <i class="bi bi-tools settings-icon" aria-hidden="true"></i>
         <span class="settings-text">Mix Master</span>
@@ -146,11 +143,7 @@
     }
   </div>
 
-  <dialog #intro class="party-intro vintage-texture-bg">
-    <h2>PARTY MODE</h2><p>One TV, everyone’s picks. Scan the code on screen and vote for the next music video.</p>
-    <button class="retro-button" autofocus (click)="intro.close(); openParty()">Take me to the party</button>
-    <button class="retro-button" (click)="intro.close()">Stay here</button>
-  </dialog>
+  <app-party-intro #intro (enter)="openParty()" />
   <!-- Modals -->
   <app-settings-modal></app-settings-modal>
   <app-about-modal></app-about-modal>

@@ -16,6 +16,7 @@ import { VideoPlayerControlService } from '../services/video-player-control.serv
 import { HelpersService } from '../services/helpers.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { isBackKey } from '../utils/tv-platform.utils';
+import { PwaService } from '../services/pwa.service';
 import { PartyError, request, RoomState, Session, Welcome } from './party-api';
 import { PartyPlayer } from './party-player';
 
@@ -34,13 +35,42 @@ export class PartyComponent implements OnInit, OnDestroy {
   notice = signal('');
   busy = signal(false);
   invite = signal<{ url: string; qr: string } | null>(null);
-  panel = signal<'invite' | 'controls' | 'exit' | null>(null);
+  panel = signal<'invite' | 'controls' | 'exit' | 'refresh' | null>(null);
   caption = signal<'now'|'next'|null>(null);
   private revealAt = 0;
   private lockTimer?:number;
   clipUrl() {
     const room = this.state();
     return room?.now.id && !room.now.bumper ? 'https://nmtv.online/?v=' + encodeURIComponent(room.now.id) : '';
+  }
+  readonly pwa = inject(PwaService);
+  installHint = signal('');
+  async installApp() {
+    if (this.pwa.installPrompt()) { await this.pwa.promptInstall(); return; }
+    this.installHint.set(this.pwa.isIOS()
+      ? 'In Safari, tap Share, then Add to Home Screen. Keep the room code for your first launch.'
+      : 'Open the browser menu and choose Install app or Add to Home screen, if available. You can also open the invite link in an installed NMTV app.');
+  }
+  async refreshDecision(end:boolean) {
+    if (!this.session || this.busy()) return;
+    if(end) {
+      this.busy.set(true);
+      try { await request(this.session.code,'DELETE',undefined,this.session.token); }
+      catch(error) {
+        if (!(error instanceof PartyError && error.status===410)) { this.failed(error); return; }
+      } finally {this.busy.set(false);}
+      this.reset();
+      this.track('Room Ended');
+      await this.router.navigateByUrl('/',{replaceUrl:true});
+    } else {
+      this.closePanel();
+      await this.poll();
+    }
+  }
+  @HostListener('window:pagehide')
+  guestLeft() {
+    const session=this.session;
+    if(!this.host && session) void request(session.code+'/leave','POST',{},session.token,true).catch(()=>{});
   }
   seconds = signal<number | null>(null);
   code = location.hash.slice(1).toUpperCase();
@@ -101,11 +131,18 @@ export class PartyComponent implements OnInit, OnDestroy {
     } else if (/^[A-Z2-9]{6}$/.test(this.code)) {
       await this.enter();
     }
+    if (this.host && this.session && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type==='reload')
+      this.openPanel('refresh');
     if (this.host && !this.session && history.state?.partyEnter) await this.tune();
     await this.poll();
+    if(this.panel()==='refresh' && this.state()?.phase==='open') this.sendEvent('pause');
     if(this.host && this.session && !this.invite()) await this.showInvite(false);
     if (!this.active) return;
     this.timer = window.setInterval(() => void this.poll(), 1500);
+  }
+
+  private track(event: string) {
+    window.umami?.track('Party ' + event, { role: this.host ? 'host' : 'guest' });
   }
 
   async enter() {
@@ -128,8 +165,10 @@ export class PartyComponent implements OnInit, OnDestroy {
           if (reply.voterToken) localStorage.setItem('party.member.' + this.session.code, reply.voterToken);
         } else localStorage.setItem('party.member.' + this.session.code, reply.token);
         this.apply(reply.state);
+        this.track(this.host ? 'Room Created' : 'Guest Joined');
       }
       await this.showInvite(false);
+      if (!this.host) localStorage.setItem('party.lastGuest',JSON.stringify({code:this.session!.code,at:Date.now()}));
       if (!this.host) history.replaceState(history.state, '', '/party#' + this.session!.code);
     } catch (error) {
       this.failed(error);
@@ -161,7 +200,7 @@ export class PartyComponent implements OnInit, OnDestroy {
 
     if (next.phase==='open' || next.phase==='locked') this.tuned.set(true);
     this.seconds.set(next.deadline ? Math.max(0, Math.ceil((next.deadline - Date.now()) / 1000)) : null);
-    if (this.host && next.phase !== 'lobby' && next.now.id && this.mediaPlay !== next.play) {
+    if (this.host && this.panel()!=='refresh' && next.phase !== 'lobby' && next.now.id && this.mediaPlay !== next.play) {
       this.mediaPlay = next.play;
       let seconds = 0;
       try {
@@ -177,10 +216,15 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
   private failed(error: unknown) {
     if (!this.active) return;
-    if (error instanceof PartyError && [403, 410].includes(error.status)) this.reset();
+    if (error instanceof PartyError && [403, 410].includes(error.status)) {
+      const returnToPower = this.host && this.panel()==='refresh';
+      this.reset();
+      if (returnToPower) void this.router.navigateByUrl('/',{replaceUrl:true});
+    }
     this.notice.set(error instanceof Error ? error.message : 'Connection interrupted. Trying again.');
   }
   private reset() {
+    if (!this.host) localStorage.removeItem('party.lastGuest');
     if (this.host) {
       sessionStorage.removeItem('party.host');
       sessionStorage.removeItem('party.position');
@@ -234,6 +278,7 @@ export class PartyComponent implements OnInit, OnDestroy {
           session.token,
         ),
       );
+      if(choice!==state.vote) this.track(choice===null?'Vote Removed':state.vote===null?'Vote Cast':'Vote Changed');
     } catch (error) {
       this.failed(error);
       await this.poll();
@@ -248,6 +293,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.events = this.events.then(async () => {
       if (!this.active || session !== this.session || play !== this.state()?.play) return;
       try {
+        const phase = this.state()?.phase;
         const state = await request<RoomState>(
           session.code + '/event',
           'POST',
@@ -255,7 +301,9 @@ export class PartyComponent implements OnInit, OnDestroy {
           session.token,
         );
         this.apply(state);
-        if (action === 'shake') {
+        if(action === 'begin' && phase === 'lobby' && state.phase !== 'lobby') this.track('Music Started');
+        if (action === 'shake' && state.round !== round) {
+          this.track('Options Shuffled');
           this.closePanel();
           this.notice.set('Fresh mix. Vote on the new pair.');
         } else if (action === 'playing') this.notice.set('');
@@ -313,7 +361,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       if (!(error instanceof DOMException && error.name === 'AbortError')) this.failed(error);
     }
   }
-  openPanel(panel: 'invite' | 'controls' | 'exit') {
+  openPanel(panel: 'invite' | 'controls' | 'exit' | 'refresh') {
     if (!this.panel()) this.returnFocus = document.activeElement as HTMLElement;
     this.panel.set(panel);
     setTimeout(() => document.querySelector<HTMLButtonElement>('.dialog button')?.focus());
@@ -339,6 +387,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.busy.set(true);
       try {
         await request(this.session.code, 'DELETE', undefined, this.session.token);
+        this.track('Room Ended');
         this.reset();
       } catch (error) {
         this.failed(error);
@@ -365,6 +414,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (isBackKey(event)) {
       event.preventDefault();
       if (this.panel() === 'exit') void this.confirmExit(false);
+      else if (this.panel()==='refresh') void this.refreshDecision(false);
       else if (this.panel()) this.closePanel();
       else this.leave();
     } else if (event.key === ' ' && !this.panel()) {
@@ -391,6 +441,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
   }
   ngOnDestroy() {
+    this.guestLeft();
     this.snow?.destroy(); this.remote.setMenuOpen(false);
     this.active = false;
     clearInterval(this.timer);

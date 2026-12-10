@@ -9,6 +9,8 @@ import { Channel, Channels, getNavigationChannels } from '../../models/video.mod
 import { SettingsModalComponent } from '../settings-modal/settings-modal.component';
 import { AboutModalComponent } from '../about-modal/about-modal.component';
 import { InstallModalComponent } from '../install-modal/install-modal.component';
+import { PartyInviteComponent } from '../party-invite/party-invite.component';
+import { PartyIntroComponent } from '../party-intro/party-intro.component';
 import { SupportButtonComponent } from '../support-button/support-button.component';
 import { HelpersService } from '../../services/helpers.service';
 import { PwaService } from '../../services/pwa.service';
@@ -29,7 +31,7 @@ declare global {
 @Component({
   selector: 'app-channel-selector',
   standalone: true,
-  imports: [CommonModule, SettingsModalComponent, AboutModalComponent, InstallModalComponent, SupportButtonComponent],
+  imports: [CommonModule, SettingsModalComponent, AboutModalComponent, InstallModalComponent, SupportButtonComponent, PartyIntroComponent, PartyInviteComponent],
   templateUrl: './channel-selector.component.html',
   styleUrls: ['./channel-selector.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

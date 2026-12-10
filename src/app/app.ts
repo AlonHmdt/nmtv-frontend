@@ -19,8 +19,27 @@ export class App implements OnInit {
   private document = inject(DOCUMENT);
 
   ngOnInit(): void {
+    if (environment.partyMode && this.pwaService.isStandalone() && location.pathname === '/' && !location.search && !location.hash) {
+      try {
+        const last=JSON.parse(localStorage.getItem('party.lastGuest') || 'null');
+        if(last && /^[A-Z2-9]{6}$/.test(last.code) && Date.now()-last.at < 8*3600000) {
+          location.replace('/party#'+last.code);
+          return;
+        }
+      } catch {localStorage.removeItem('party.lastGuest');}
+    }
     // Initialize Vercel Analytics at app level
-    if (!environment.partyMode) injectAnalytics();
+    if (environment.production || !environment.partyMode) {
+      injectAnalytics({beforeSend: event => {
+        const url = new URL(event.url, location.origin);
+        if (url.pathname.startsWith('/party')) {
+          url.hash = '';
+          url.search = '';
+          return {...event, url:url.href};
+        }
+        return event;
+      }});
+    }
 
     // Lighter rendering for TVs (the app and TV browsers both run on weak hardware)
     if (this.helpersService.isTV()) {

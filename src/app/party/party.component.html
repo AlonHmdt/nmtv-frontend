@@ -31,12 +31,26 @@
       } @else {
         @if (caption()==='now' && !room.now.bumper) {
           <div class="overlay playing-now"><div class="overlay-content">
-            <div class="label">Playing now</div><div class="title">{{room.now.title}}</div>
+            <div class="label">PLAYING NOW</div>
+            @if (room.now.artist && room.now.song) {
+              <div class="artist">{{room.now.artist}}</div>
+              <div class="song">{{room.now.song}}</div>
+            } @else {
+              <div class="title">{{room.now.title}}</div>
+            }
+            @if (room.now.year; as year) {<div class="year">({{year}})</div>}
           </div></div>
         }
         @if (caption()==='next' && room.result; as result) {
           <div class="overlay playing-next"><div class="overlay-content">
-            <div class="label">Coming up next</div><div class="title">{{result.title}}</div>
+            <div class="label">COMING UP NEXT</div>
+            @if (result.clip.artist && result.clip.song) {
+              <div class="artist">{{result.clip.artist}}</div>
+              <div class="song">{{result.clip.song}}</div>
+            } @else {
+              <div class="title">{{result.clip.title}}</div>
+            }
+            @if (result.clip.year; as year) {<div class="year">({{year}})</div>}
             <div class="vote-tally">
               @for (i of [result.winner, 1-result.winner]; track i) {
                 <div><span>{{result.titles[i]}}</span><b>{{result.counts[i]}} {{result.counts[i]===1?'vote':'votes'}}</b></div>
@@ -71,6 +85,10 @@
             <div class="guest-result"><h3>Coming up next</h3><p>{{result.title}}</p></div>
           } @else if(room.phase==='stalled') {<p>Waiting for the host to resume playback.</p>}
           <button class="retro-button invite-key" (click)="showInvite()"><span aria-hidden="true">📲</span> Invite friends</button>
+          @if (!pwa.isStandalone()) {
+            <button class="install-key" (click)="installApp()">Install NMTV</button>
+            @if (installHint(); as hint) { <p class="install-hint" role="status">{{hint}}</p> }
+          }
         </div>
       </section>
     }
@@ -113,6 +131,12 @@
             <button class="retro-button" [class.active]="state()?.vote===$index" [disabled]="state()?.phase!=='open'" [attr.aria-pressed]="state()?.vote===$index" (click)="vote($index)">{{title}} {{state()?.vote===$index?'✓':''}}</button>
           } @empty {<p>Waiting for the next ballot.</p>}
           <button class="retro-button" (click)="closePanel()">Back to music</button>
+        }
+        @case('refresh'){
+          <h2>End this party?</h2>
+          <p>End the room for everyone and return to the power screen, or stay here to keep hosting.</p>
+          <button class="retro-button active" (click)="refreshDecision(false)">Keep hosting</button>
+          <button class="retro-button" (click)="refreshDecision(true)">End party and power off</button>
         }
         @case('exit'){
           <h2>End this party?</h2><p>{{powerExit ? 'Power off the TV and disconnect your guests?' : 'Leaving PARTY MODE will disconnect your guests.'}}</p>

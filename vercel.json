@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "if [ \"$PARTY_BETA\" = true ]; then npm run build:beta; else npm run build; fi",
   "outputDirectory": "dist/nmtv-music-channel/browser",
   "redirects": [
     {
@@ -9,6 +9,7 @@
     }
   ],
   "rewrites": [
+    {"source":"/api/party/:path*", "destination":"https://nmtv-backend.onrender.com/api/party/:path*"},
     {
       "source": "/(.*)",
       "destination": "/index.html"

@@ -1,17 +1,19 @@
+export interface Clip {id?:string; title:string; artist?:string; song?:string; year?:number; bumper?:boolean}
+const view = Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
 export interface RoomState {
   code: string;
   version: number;
   play: number;
   round: number;
   phase: 'lobby' | 'loading' | 'break' | 'open' | 'paused' | 'locked' | 'linear' | 'stalled';
-  now: { id?: string; title: string; bumper?: boolean };
+  now: Clip;
   options: string[];
   vote: number | null;
   voteVersion: number;
   deadline: number | null;
   members: number;
   guests: number;
-  result: { title: string; counts: number[]; titles:string[]; winner:number; tied: boolean } | null;
+  result: { clip: Clip; title: string; counts: number[]; titles:string[]; winner:number; tied: boolean } | null;
   shaken: boolean;
 }
 export interface Session {
@@ -31,11 +33,11 @@ export class PartyError extends Error {
     super(message);
   }
 }
-export async function request<T>(path: string, method = 'GET', body?: unknown, token?: string): Promise<T> {
+export async function request<T>(path: string, method = 'GET', body?: unknown, token?: string, keepalive=false): Promise<T> {
   const response = await fetch('/api/party/' + path, {
-    method,
+    method, keepalive,
     cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    headers: { 'X-Party-View':view, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(25000),
   });

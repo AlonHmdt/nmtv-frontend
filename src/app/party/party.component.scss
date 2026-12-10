@@ -54,3 +54,6 @@
 .dialog p {margin:0}.dialog img,.dialog .room-code {justify-self:center}.dialog a {color:#edd999;overflow-wrap:anywhere;font-size:13px}
 @media(max-width:650px) and (orientation:portrait) { .lobby-stage {padding:135px 12px 65px}.guest-stage {align-content:start} }
 @media(max-height:460px) and (orientation:landscape) { .lobby-card {grid-template-columns:auto auto;width:auto;gap:8px 16px}.lobby-qr {grid-row:1/5;grid-column:1;width:min(34vh,150px)} }
+
+.install-key {justify-self:center; min-height:40px; padding:.3rem .8rem; border:0; background:none; color:#ded9c8; text-decoration:underline; text-underline-offset:3px; font:inherit; cursor:pointer;}
+.install-hint {color:#e2d9bf; font-size:12px; line-height:1.5;}

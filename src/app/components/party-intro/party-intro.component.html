@@ -1,0 +1,15 @@
+<dialog #dialog class="party-intro vintage-texture-bg" aria-labelledby="party-intro-title" aria-describedby="party-intro-description party-beta-warning">
+    <div class="party-intro-head">
+      <img src="/images/nmtv-logo-200.png" width="58" alt="NMTV">
+      <span class="party-beta"><i aria-hidden="true"></i> Beta</span>
+    </div>
+    <div class="party-intro-screen">
+      <h2 id="party-intro-title">Party Mode</h2>
+      <p id="party-intro-description">Scan the code on your TV to join on your phone. Everyone gets a vote on the next music video.</p>
+    </div>
+    <p id="party-beta-warning">Party Mode is still in development. You may run into bugs.</p>
+    <div class="party-intro-actions">
+      <button class="retro-button party-accept" autofocus (click)="dialog.close(); enter.emit()">Take me to the party <span aria-hidden="true">▶</span></button>
+      <button class="retro-button" (click)="dialog.close()">Stay here</button>
+    </div>
+  </dialog>

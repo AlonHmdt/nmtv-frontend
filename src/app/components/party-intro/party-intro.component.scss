@@ -1,0 +1,29 @@
+.party-intro {
+  box-sizing: border-box;
+  width: min(92vw, 440px);
+  max-height: 92dvh;
+  overflow: auto;
+  margin: auto;
+  border: 5px solid #181818;
+  border-radius: 23px;
+  padding: clamp(16px, 3vw, 25px);
+  background-color: #282828;
+  color: #f1f1ec;
+  font-family: 'Roboto Mono', monospace;
+  box-shadow: inset 0 2px 1px #ffffff25, 0 15px 55px #000b;
+  &::backdrop {background: #000b;}
+}
+.party-intro-head, .party-intro-actions {display:flex; align-items:center; gap:12px;}
+.party-intro-head {justify-content:space-between; margin-bottom:16px;}
+.party-intro-head img {height:34px; object-fit:contain; filter:grayscale(1);}
+.party-beta {display:flex; align-items:center; gap:7px; text-transform:uppercase; font-size:12px; letter-spacing:.12em; color:#f6d98f;}
+.party-beta i {width:7px; height:7px; background:#e9c675; border-radius:50%; box-shadow:0 0 8px #d6a85570;}
+.party-intro-screen {padding:17px; background:#bfcca9; color:#1f2919; border:4px solid #141711; border-radius:8px; box-shadow:inset 1px 2px 9px #5d6d4c88;}
+.party-intro-screen h2 {margin:0 0 9px; font-size:clamp(25px,5vw,35px); letter-spacing:-.06em; line-height:1.1;}
+.party-intro-screen p {margin:0; font-size:14px; line-height:1.5;}
+#party-beta-warning {margin:15px 2px; color:#ddd5bf; font-size:12px; line-height:1.55;}
+.party-intro-actions {flex-wrap:wrap;}
+.party-intro-actions button {padding:12px 14px; min-height:44px; color:#eee; font:700 12px 'Roboto Mono',monospace;}
+.party-intro-actions .party-accept {flex:1; color:#fcde95; border-color:#84734e;}
+.party-accept span {margin-left:5px;}
+.party-intro-actions button:focus-visible {outline:3px solid #efcf84; outline-offset:2px;}
