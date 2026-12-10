@@ -46,7 +46,6 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   partyLobby = input(false);
   readonly partyKeys = [
     { label:'Shuffle options', icon:'🔀' },
-    { label:'Skip video', icon:'⏭️' },
     { label:'Exit PARTY MODE', icon:'🚪' },
   ];
   partyKeyDisabled(label:string) {

@@ -113,7 +113,6 @@ export class PartyComponent implements OnInit, OnDestroy {
   control(action:string) {
     if(action==='Invite friends') void this.showInvite();
     if(action==='Shuffle options') this.sendEvent('shake');
-    if(action==='Skip video') this.sendEvent('skip');
     if(action==='power' || action==='Exit PARTY MODE') {
       this.powerExit=action==='power'; this.leave();
     }
