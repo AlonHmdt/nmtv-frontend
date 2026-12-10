@@ -15,14 +15,25 @@
   <!-- MTV Logo with Channel -->
   <div class="nmtv-logo-container" [style.display]="showChannelSwitchStatic() ? 'none' : 'flex'">
     <div class="logo-channel-group">
-      <img [src]="easterEggService.isUnlocked() ? '/images/nmtv-logo-old.png' : '/images/nmtv-logo.png'" alt="NMTV" class="nmtv-logo">
+      <div class="nmtv-logo-wrap">
+        <!-- Pre-shrunk copies: the full-size PNG (2165px) looks jagged when the browser scales it to ~100px -->
+        <img [src]="easterEggService.isUnlocked() ? '/images/nmtv-logo-old-300.png' : '/images/nmtv-logo-300.png'"
+          [attr.srcset]="easterEggService.isUnlocked()
+            ? '/images/nmtv-logo-old-200.png 200w, /images/nmtv-logo-old-300.png 300w'
+            : '/images/nmtv-logo-200.png 200w, /images/nmtv-logo-300.png 300w'"
+          sizes="100px" alt="NMTV" class="nmtv-logo">
+        @if (specialEventBadge()) {
+        <span class="special-event-badge" [attr.title]="specialEventLabel() + ' special is on'">{{ specialEventBadge() }}</span>
+        }
+      </div>
       <div class="channel-info-row">
         @if (currentChannelConfig()) {
         <div class="channel-badge">{{ currentChannelConfig()!.icon }} {{ currentChannelConfig()!.name }}</div>
         }
       </div>
       @if (!isAndroidTv()) {
-      <button class="header-menu-btn" (click)="toggleMenu()">
+      <button class="header-menu-btn" (click)="toggleMenu()"
+        [attr.aria-label]="specialEventBadge() ? 'Menu: ' + specialEventLabel() + ' is on' : 'Menu'">
         <i class="bi bi-list"></i>
       </button>
       }
@@ -86,6 +97,13 @@
       <div class="year">({{ upcomingVideo()!.year }})</div>
       }
     </div>
+  </div>
+  }
+
+  <!-- "Special event is on" notice, shown for a few seconds after each power-on -->
+  @if (showSpecialEventNotice()) {
+  <div class="special-event-notice" role="status">
+    {{ specialEventBadge() }} {{ specialEventLabel() }} special is on · {{ specialEventNoticeHint }}
   </div>
   }
 

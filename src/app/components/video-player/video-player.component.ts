@@ -73,6 +73,19 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   volumeLevel = signal(100); // Volume level from 0-100
   showVolumeIndicator = signal(false); // Show vintage volume indicator
   isAndroidTv = signal(this.helpersService.isAndroidTV());
+  // Emoji sticker on the logo while a special event is live, so viewers know to look in the menu
+  specialEventBadge = computed(() => {
+    const event = this.youtubeService.specialEventData();
+    return event?.enabled ? (event.icon1 || '⭐') : null;
+  });
+  specialEventLabel = computed(() => this.youtubeService.specialEventData()?.label || 'Special event');
+  showSpecialEventNotice = signal(false); // Brief notice after power-on that a special event is live
+  // How to reach the menu on this device (matches the power screen's guide)
+  readonly specialEventNoticeHint = this.helpersService.isAndroidTV() ? 'hold SELECT for the menu'
+    : this.helpersService.isTvBrowser() ? 'open the menu'
+    : this.helpersService.getDeviceType() === 'desktop' ? 'press SPACE'
+    : 'tap ☰';
+  private specialEventNoticeShown = false;
   isUserMuted = signal(false); // Track if user explicitly muted the player
 
   private overlayTimeouts: number[] = [];
@@ -133,6 +146,14 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   });
 
   constructor() {
+    // Once per power-on: when a special event is live, announce it for a few seconds
+    effect(() => {
+      if (!this.specialEventBadge() || this.specialEventNoticeShown) return;
+      this.specialEventNoticeShown = true;
+      untracked(() => this.showSpecialEventNotice.set(true));
+      setTimeout(() => this.showSpecialEventNotice.set(false), 6000);
+    });
+
     // Watch for when video changes (initial load or channel switch)
     effect(() => {
       const video = this.currentVideo();

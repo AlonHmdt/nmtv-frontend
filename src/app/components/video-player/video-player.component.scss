@@ -182,7 +182,7 @@
       }
     }
 
-    .nmtv-logo {
+    .nmtv-logo-wrap {
 
       // Order 1 is default, but explicit for clarity
       @media #{$mobile-and-tablet-portrait} {
@@ -193,6 +193,30 @@
 
   // Ensure button removed from outer scope doesn't leave ghost styles
   // .header-menu-btn was moved inside
+
+  // Holds the logo plus the special-event sticker on its top-left corner
+  .nmtv-logo-wrap {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+
+    .special-event-badge {
+      position: absolute;
+      top: -3px;
+      left: -2px; // Sits on the logo's top-left corner
+      z-index: 1;
+      font-size: 20px;
+      line-height: 1;
+      transform: rotate(-18deg); // No shadow, so it reads as part of the logo
+      pointer-events: none;
+
+      @media #{$handheld} {
+        top: -2px;
+        left: -1px;
+        font-size: 13px;
+      }
+    }
+  }
 
   .nmtv-logo {
     width: 100px;
@@ -666,4 +690,38 @@
   to {
     opacity: 1;
   }
+}
+
+// ============================================================================
+// SPECIAL EVENT NOTICE (shown once after power-on)
+// ============================================================================
+.special-event-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 60px;
+  transform: translateX(-50%);
+  z-index: 11; // Above the static canvas (z-index: 10)
+  max-width: calc(100vw - 32px);
+  padding: 6px 16px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #00ff00;
+  font-family: 'VT323', 'Courier New', monospace;
+  font-size: 30px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-align: center;
+  text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  animation: special-notice-fade 6s ease forwards;
+
+  @media #{$mobile-and-tablet} {
+    bottom: 40px;
+    font-size: 20px;
+  }
+}
+
+@keyframes special-notice-fade {
+  0% { opacity: 0; }
+  8%, 85% { opacity: 1; }
+  100% { opacity: 0; }
 }
