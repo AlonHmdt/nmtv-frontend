@@ -175,13 +175,61 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
       expect(component.hideCaptions).toHaveBeenCalledTimes(2);
     });
 
-    it('counts the call made when the player first loads', () => {
+    it('turns captions off again when the first clip starts, after the early call on player load', () => {
       const player = fakePlayer(STATE.PLAYING);
 
-      component.hideCaptions(player); // from onPlayerReady
+      component.hideCaptions(player); // from onPlayerReady, before YouTube has loaded captions
       component.handlePlayingState(player);
 
-      expect(component.hideCaptions).toHaveBeenCalledTimes(1);
+      expect(component.hideCaptions).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('black strips over YouTube\'s title and logo', () => {
+    const CAPTION_MASK_MS = 5000;
+
+    beforeEach(() => {
+      spyOn(component, 'handlePlayingState');
+      component.apiReady.set(true);
+      component.minStaticTimePassed.set(true);
+    });
+
+    it('stay for 5s from the moment the static lifts with the clip already playing', () => {
+      component.isVideoPlaying.set(true);
+      TestBed.tick(); // static lifts
+
+      expect(component.showChannelSwitchStatic()).toBeFalse();
+      jasmine.clock().tick(CAPTION_MASK_MS - 1);
+      expect(component.captionMask()).toBeTrue();
+      jasmine.clock().tick(1);
+      expect(component.captionMask()).toBeFalse();
+    });
+
+    it('wait for the clip to start when the static lifted on its safety timeout (slow start)', () => {
+      component.maxStaticTimePassed.set(true);
+      TestBed.tick(); // static lifts, clip not playing yet
+
+      expect(component.showChannelSwitchStatic()).toBeFalse();
+      jasmine.clock().tick(10000); // the clip is still loading
+      expect(component.captionMask()).toBeTrue();
+
+      component.onPlayerStateChange({ data: STATE.PLAYING, target: fakePlayer(STATE.PLAYING) });
+
+      jasmine.clock().tick(CAPTION_MASK_MS - 1);
+      expect(component.captionMask()).toBeTrue();
+      jasmine.clock().tick(1);
+      expect(component.captionMask()).toBeFalse();
+    });
+
+    it('do not restart their timer when playback resumes after a stall', () => {
+      component.isVideoPlaying.set(true);
+      TestBed.tick();
+      jasmine.clock().tick(3000);
+
+      component.onPlayerStateChange({ data: STATE.PLAYING, target: fakePlayer(STATE.PLAYING) });
+      jasmine.clock().tick(2000);
+
+      expect(component.captionMask()).toBeFalse();
     });
   });
 

@@ -198,7 +198,11 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
       // Hide static when video is ready AND minimum time has passed AND (video is playing OR max wait time passed)
       if (video && ready && minTimePassed && (isPlaying || maxTimePassed) && untracked(() => this.showChannelSwitchStatic())) {
         this.showChannelSwitchStatic.set(false);
-        this.scheduleCaptionMaskHide();
+        // Strips stay 5s from when the clip is actually playing. If the static lifted on its
+        // safety timeout before playback began (slow TVs), the PLAYING handler starts the timer.
+        if (isPlaying) {
+          this.scheduleCaptionMaskHide();
+        }
         // Stop static sound when effect ends
         this.helpersService.stopStaticSound();
 
@@ -778,8 +782,6 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
    * The captions module can load a moment after playback starts, so repeat once shortly after.
    */
   private hideCaptions(player: any): void {
-    this.captionsHiddenForVideoId = this.currentVideo()?.id ?? null;
-
     const disable = () => {
       try {
         player.setOption?.('captions', 'track', {});
@@ -927,7 +929,11 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     // YouTube re-applies caption preferences on every loaded video, so turn them off once per video.
     // Not on every PLAYING event: that also fires after each buffering stall, and reloading
     // the captions module then made YouTube's captions flicker.
-    if (this.captionsHiddenForVideoId !== this.currentVideo()?.id) {
+    // Only this call counts: the one in onPlayerReady runs before the first clip starts,
+    // when YouTube hasn't loaded its captions yet (slow TVs especially).
+    const videoId = this.currentVideo()?.id ?? null;
+    if (this.captionsHiddenForVideoId !== videoId) {
+      this.captionsHiddenForVideoId = videoId;
       this.hideCaptions(player);
     }
 
