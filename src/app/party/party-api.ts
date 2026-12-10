@@ -1,0 +1,46 @@
+export interface RoomState {
+  code: string;
+  version: number;
+  play: number;
+  round: number;
+  phase: 'loading' | 'break' | 'open' | 'paused' | 'locked' | 'linear' | 'stalled';
+  now: { id?: string; title: string; bumper?: boolean };
+  options: string[];
+  vote: number | null;
+  voteVersion: number;
+  deadline: number | null;
+  members: number;
+  result: { title: string; counts: number[]; tied: boolean } | null;
+  shaken: boolean;
+}
+export interface Session {
+  code: string;
+  token: string;
+}
+export interface Welcome {
+  token: string;
+  voterToken?: string;
+  state: RoomState;
+}
+export class PartyError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+export async function request<T>(path: string, method = 'GET', body?: unknown, token?: string): Promise<T> {
+  const response = await fetch('/api/party/' + path, {
+    method,
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new PartyError(response.status, detail.error || 'Request failed. Please try again.');
+  }
+  return response.json();
+}

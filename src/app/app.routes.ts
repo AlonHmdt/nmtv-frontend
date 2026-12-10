@@ -1,3 +1,5 @@
+import { environment } from '../environments/environment';
+import type { PartyComponent } from './party/party.component';
 import { inject } from '@angular/core';
 import { CanMatchFn, RedirectFunction, Router, Routes } from '@angular/router';
 import { HomeComponent } from './components/home/home.component';
@@ -21,6 +23,18 @@ export const routes: Routes = [
     path: '',
     component: HomeComponent,
     title: 'NMTV - Noa\'s Music Television'
+  },
+  {
+    path: 'party/host',
+    data: { host: true },
+    canMatch: [() => environment.partyMode],
+    canDeactivate: [(component:PartyComponent) => component.canLeave()],
+    loadComponent: () => import('./party/party.component').then(m => m.PartyComponent)
+  },
+  {
+    path: 'party',
+    canMatch: [() => environment.partyMode],
+    loadComponent: () => import('./party/party.component').then(m => m.PartyComponent)
   },
   {
     path: 'privacy-policy',

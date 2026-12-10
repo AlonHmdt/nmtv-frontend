@@ -66,6 +66,10 @@ export class HomeComponent implements OnInit {
         // A channel in the link wins over the last selected channel
         const channel = this.shareLinkService.resolveLandingChannel(this.queueService.getLastSelectedChannel());
         await this.queueService.initializeQueue(channel, landing.videoId ?? undefined);
+        if (history.state?.partyResume) {
+          history.replaceState({ ...history.state, partyResume: false }, '');
+          this.onPowerOn();
+        }
       }
     } catch (error) {
       console.error('Error initializing app:', error);

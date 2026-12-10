@@ -55,6 +55,11 @@
     }
 
     <div class="channel-list retro-inset-panel">
+      @if (partyEnabled) {
+      <button class="channel-item retro-button" (click)="openParty()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
+        <span class="channel-icon">🎉</span><span class="channel-name">PARTY MODE</span>
+      </button>
+      }
       @for (channel of channels(); track channel.id) {
       <button class="channel-item retro-button" [class.active]="isActive(channel.id)"
         (click)="selectChannel(channel.id)" [attr.tabindex]="isMenuOpen() ? 0 : -1">

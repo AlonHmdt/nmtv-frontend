@@ -1,0 +1,316 @@
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  ViewChild,
+} from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { isBackKey } from '../utils/tv-platform.utils';
+import { PartyError, request, RoomState, Session, Welcome } from './party-api';
+import { PartyPlayer } from './party-player';
+
+@Component({
+  standalone: true,
+  selector: 'app-party',
+  templateUrl: './party.component.html',
+  styleUrl: './party.component.scss',
+})
+export class PartyComponent implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  readonly host = this.route.snapshot.data['host'] === true;
+  @ViewChild('screen', { static: true }) screen!: ElementRef<HTMLElement>;
+  state = signal<RoomState | null>(null);
+  notice = signal('');
+  busy = signal(false);
+  invite = signal<{ url: string; qr: string } | null>(null);
+  panel = signal<'invite' | 'controls' | 'exit' | null>(null);
+  seconds = signal<number | null>(null);
+  code = location.hash.slice(1).toUpperCase();
+  private session?: Session;
+  private active = true;
+  private timer?: number;
+  private fetching = false;
+  private mediaPlay = 0;
+  private events: Promise<void> = Promise.resolve();
+  private exitDecision?: (ok: boolean) => void;
+  private returnFocus?: HTMLElement;
+  private player = new PartyPlayer((action, play, remaining) => this.sendEvent(action, play, remaining));
+
+  async ngOnInit() {
+    if (this.host) {
+      const saved = sessionStorage.getItem('party.host');
+      if (saved) {
+        try {
+          this.session = JSON.parse(saved);
+        } catch {
+          sessionStorage.removeItem('party.host');
+        }
+      }
+    } else if (/^[A-Z2-9]{6}$/.test(this.code)) {
+      await this.enter();
+    }
+    await this.poll();
+    if (!this.active) return;
+    this.timer = window.setInterval(() => void this.poll(), 1500);
+  }
+
+  async enter() {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.notice.set('');
+    try {
+      const code = this.code.trim().toUpperCase();
+      const saved = !this.host && localStorage.getItem('party.member.' + code);
+      if (saved) {
+        this.session = { code, token: saved };
+        const state = await request<RoomState>(code + '/state', 'GET', undefined, saved);
+        this.apply(state);
+      } else {
+        const reply = await request<Welcome>(this.host ? 'rooms' : code + '/join', 'POST', {});
+        if (!this.active) return;
+        this.session = { code: reply.state.code, token: reply.token };
+        if (this.host) {
+          sessionStorage.setItem('party.host', JSON.stringify(this.session));
+          if (reply.voterToken) localStorage.setItem('party.member.' + this.session.code, reply.voterToken);
+        } else localStorage.setItem('party.member.' + this.session.code, reply.token);
+        this.apply(reply.state);
+      }
+      if (this.host) await this.showInvite();
+      else history.replaceState(history.state, '', '/party#' + this.session!.code);
+    } catch (error) {
+      this.failed(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private apply(next: RoomState) {
+    if (!this.active || this.session?.code !== next.code || (this.state()?.version || 0) > next.version)
+      return;
+    this.state.set(next);
+    this.seconds.set(next.deadline ? Math.max(0, Math.ceil((next.deadline - Date.now()) / 1000)) : null);
+    if (this.host && next.now.id && this.mediaPlay !== next.play) {
+      this.mediaPlay = next.play;
+      let seconds = 0;
+      try {
+        const saved = JSON.parse(sessionStorage.getItem('party.position') || 'null');
+        if (saved?.code === next.code && saved.play === next.play) seconds = Number(saved.seconds) || 0;
+      } catch {
+        /* A missing position starts the clip normally. */
+      }
+      void this.player.load(this.screen.nativeElement, next.now.id, next.play, seconds).catch((error) => {
+        if (this.active && next.play === this.mediaPlay) this.notice.set(error.message);
+      });
+    }
+  }
+  private failed(error: unknown) {
+    if (!this.active) return;
+    if (error instanceof PartyError && [403, 410].includes(error.status)) this.reset();
+    this.notice.set(error instanceof Error ? error.message : 'Connection interrupted. Trying again.');
+  }
+  private reset() {
+    if (this.host) {
+      sessionStorage.removeItem('party.host');
+      sessionStorage.removeItem('party.position');
+    }
+    if (this.session) localStorage.removeItem('party.member.' + this.session.code);
+    this.session = undefined;
+    this.state.set(null);
+    this.panel.set(null);
+    this.invite.set(null);
+    this.player.dispose();
+    this.mediaPlay = 0;
+  }
+  private async poll() {
+    const session = this.session;
+    if (!session || this.fetching) return;
+    this.fetching = true;
+    try {
+      const state = await request<RoomState>(session.code + '/state', 'GET', undefined, session.token);
+      if (this.session === session) {
+        this.apply(state);
+        if (this.host && this.player.position() > 0)
+          sessionStorage.setItem(
+            'party.position',
+            JSON.stringify({ code: state.code, play: state.play, seconds: this.player.position() }),
+          );
+      }
+    } catch (error) {
+      if (this.session === session) this.failed(error);
+    } finally {
+      this.fetching = false;
+    }
+  }
+  async vote(choice: number | null) {
+    const state = this.state(),
+      session = this.session;
+    if (!state || !session || this.busy()) return;
+    this.busy.set(true);
+    this.notice.set('');
+    try {
+      this.apply(
+        await request<RoomState>(
+          session.code + '/vote',
+          'PUT',
+          {
+            round: state.round,
+            choice,
+            previous: state.voteVersion,
+          },
+          session.token,
+        ),
+      );
+    } catch (error) {
+      this.failed(error);
+      await this.poll();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  sendEvent(action: string, play = this.state()?.play, remaining?: number) {
+    const session = this.session,
+      round = this.state()?.round;
+    if (!this.host || !session || !play) return;
+    this.events = this.events.then(async () => {
+      if (!this.active || session !== this.session || play !== this.state()?.play) return;
+      try {
+        const state = await request<RoomState>(
+          session.code + '/event',
+          'POST',
+          { action, play, round, remaining },
+          session.token,
+        );
+        this.apply(state);
+        if (action === 'shake') {
+          this.closePanel();
+          this.notice.set('Fresh mix. Vote on the new pair.');
+        } else if (action === 'playing') this.notice.set('');
+      } catch (error) {
+        this.failed(error);
+      }
+    });
+  }
+  resume() {
+    const state = this.state();
+    if (state?.now.id && state.phase === 'loading') {
+      void this.player
+        .load(this.screen.nativeElement, state.now.id, state.play)
+        .catch((error) => this.failed(error));
+    }
+    this.player.resume();
+  }
+  async showInvite() {
+    const session = this.session;
+    if (!session) return;
+    this.openPanel('invite');
+    try {
+      this.invite.set(
+        await request<{ url: string; qr: string }>(
+          session.code + '/invite',
+          'POST',
+          { origin: location.origin },
+          session.token,
+        ),
+      );
+    } catch (error) {
+      this.failed(error);
+    }
+  }
+  async share() {
+    const url = this.invite()?.url;
+    if (!url) return;
+    try {
+      if (navigator.share) await navigator.share({ url, title: 'Join my NMTV party' });
+      else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        this.notice.set('Link copied');
+      } else this.notice.set('Copy the invitation link shown above.');
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) this.failed(error);
+    }
+  }
+  openPanel(panel: 'invite' | 'controls' | 'exit') {
+    if (!this.panel()) this.returnFocus = document.activeElement as HTMLElement;
+    this.panel.set(panel);
+    setTimeout(() => document.querySelector<HTMLButtonElement>('.dialog button')?.focus());
+  }
+  closePanel() {
+    this.panel.set(null);
+    setTimeout(() => this.returnFocus?.focus());
+  }
+  leave(target = '/') {
+    void this.router.navigateByUrl(target, { state: { partyResume: !!this.session && this.host } });
+  }
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.host || !this.session) return true;
+    if (this.exitDecision) return false;
+    this.openPanel('exit');
+    return new Promise((resolve) => {
+      this.exitDecision = resolve;
+    });
+  }
+  async confirmExit(yes: boolean) {
+    if (yes && this.session) {
+      if (this.busy()) return;
+      this.busy.set(true);
+      try {
+        await request(this.session.code, 'DELETE', undefined, this.session.token);
+        this.reset();
+      } catch (error) {
+        this.failed(error);
+        if (this.session) yes = false;
+      } finally {
+        this.busy.set(false);
+      }
+    }
+    this.closePanel();
+    this.exitDecision?.(yes);
+    this.exitDecision = undefined;
+  }
+  @HostListener('window:keydown', ['$event'])
+  key(event: KeyboardEvent) {
+    if (!this.host) return;
+    if (!this.state()) {
+      if (event.key === 'Enter' && event.target === document) {
+        event.preventDefault();
+        void this.enter();
+      }
+      return;
+    }
+    if (isBackKey(event)) {
+      event.preventDefault();
+      if (this.panel() === 'exit') void this.confirmExit(false);
+      else if (this.panel()) this.closePanel();
+      else this.leave();
+    } else if (event.key === ' ' && !this.panel()) {
+      event.preventDefault();
+      this.openPanel('controls');
+    } else if (event.key.startsWith('Arrow')) {
+      event.preventDefault();
+      if (!this.panel() && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        this.leave(event.key === 'ArrowUp' ? '/rock' : '/2000s');
+        return;
+      }
+      const scope = this.panel() ? '.dialog' : '.party';
+      const buttons = Array.from(
+        document.querySelectorAll<HTMLButtonElement>(scope + ' button:not(:disabled)'),
+      ).filter((b) => b.offsetParent !== null);
+      const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const delta = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1;
+      buttons[(index + delta + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === 'Enter' && event.target === document) {
+      event.preventDefault();
+      (document.activeElement as HTMLElement)?.click();
+    }
+  }
+  ngOnDestroy() {
+    this.active = false;
+    clearInterval(this.timer);
+    this.player.dispose();
+  }
+}

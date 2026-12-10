@@ -1,4 +1,5 @@
 import { Component, inject, signal, ViewChild, ChangeDetectionStrategy, output, computed, OnInit, OnDestroy, effect } from '@angular/core';
+import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { YoutubeService } from '../../services/youtube.service';
 import { QueueService } from '../../services/queue.service';
@@ -34,6 +35,12 @@ declare global {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ChannelSelectorComponent implements OnInit, OnDestroy {
+  readonly partyEnabled = environment.partyMode;
+  private router = inject(Router);
+  openParty() {
+    this.videoPlayerControl.setMenuOpen(false);
+    void this.router.navigateByUrl('/party/host');
+  }
   private queueService = inject(QueueService);
   private helpersService = inject(HelpersService);
   private pwaService = inject(PwaService);
@@ -142,9 +149,11 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
     });
   }
 
+  private readonly onRemoteKey = this.handleKeyPress.bind(this);
+
   ngOnInit(): void {
     // Listen for Space key to toggle menu
-    window.addEventListener('keydown', this.handleKeyPress.bind(this));
+    window.addEventListener('keydown', this.onRemoteKey);
     this.checkSpecialEvent();
   }
 
@@ -158,7 +167,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    window.removeEventListener('keydown', this.handleKeyPress.bind(this));
+    window.removeEventListener('keydown', this.onRemoteKey);
   }
 
   private handleKeyPress(event: KeyboardEvent): void {

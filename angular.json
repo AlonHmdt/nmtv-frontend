@@ -53,6 +53,10 @@
               "outputHashing": "all",
               "serviceWorker": "ngsw-config.json"
             },
+            "party": {
+              "optimization": false,
+              "fileReplacements": [{ "replace": "src/environments/environment.ts", "with": "src/environments/environment.party.ts" }]
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,

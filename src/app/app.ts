@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, OnInit, inject } from '@angular/core';
+import { environment } from '../environments/environment';
 import { DOCUMENT } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { PwaService } from './services/pwa.service';
@@ -19,7 +20,7 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     // Initialize Vercel Analytics at app level
-    injectAnalytics();
+    if (!environment.partyMode) injectAnalytics();
 
     // Lighter rendering for TVs (the app and TV browsers both run on weak hardware)
     if (this.helpersService.isTV()) {
