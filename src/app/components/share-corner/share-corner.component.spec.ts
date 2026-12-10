@@ -61,7 +61,7 @@ describe('ShareCornerComponent', () => {
     button()!.click();
     await fixture.whenStable();
 
-    expect(share).toHaveBeenCalledOnceWith('corner');
+    expect(share).toHaveBeenCalledOnceWith('corner', undefined);
   });
 
   it('confirms when the link was copied', async () => {

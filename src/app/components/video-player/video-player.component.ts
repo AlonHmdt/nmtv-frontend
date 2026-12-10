@@ -1,3 +1,4 @@
+import { PlaybackOverlayComponent } from '../playback-overlay/playback-overlay.component';
 import { Component, OnInit, OnDestroy, AfterViewInit, inject, signal, effect, ChangeDetectionStrategy, ViewChild, ElementRef, computed, untracked, input, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QueueService } from '../../services/queue.service';
@@ -19,7 +20,7 @@ const AUTO_FETCH_VIDEO_YEAR = false;
 @Component({
   selector: 'app-video-player',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, PlaybackOverlayComponent],
   templateUrl: './video-player.component.html',
   styleUrls: ['./video-player.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

@@ -48,6 +48,9 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
     { label:'Vote', icon:'🗳️' },
     { label:'Shuffle options', icon:'🔀' },
     { label:'Skip video', icon:'⏭️' },
+    { label:'Volume down', icon:'🔉' },
+    { label:'Volume up', icon:'🔊' },
+    { label:'Mute / unmute', icon:'🔇' },
     { label:'Exit PARTY MODE', icon:'🚪' },
   ];
   partyKeyDisabled(label:string) {

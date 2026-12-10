@@ -1,5 +1,8 @@
+import { PlaybackOverlayComponent } from '../components/playback-overlay/playback-overlay.component';
+import { toShareableChannel } from '../utils/share-link.utils';
 import {
   Component,
+  computed,
   ElementRef,
   HostListener,
   inject,
@@ -21,7 +24,7 @@ import { PartyError, request, RoomState, Session, Welcome } from './party-api';
 import { PartyPlayer } from './party-player';
 
 @Component({
-  standalone: true, imports:[ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
+  standalone: true, imports:[PlaybackOverlayComponent, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
   styleUrl: './party.component.scss',
@@ -39,10 +42,17 @@ export class PartyComponent implements OnInit, OnDestroy {
   caption = signal<'now'|'next'|null>(null);
   private revealAt = 0;
   private lockTimer?:number;
-  clipUrl() {
-    const room = this.state();
-    return room?.now.id && !room.now.bumper ? 'https://nmtv.online/?v=' + encodeURIComponent(room.now.id) : '';
-  }
+  readonly clipShare = computed(() => {
+    const clip = this.state()?.now;
+    if (!clip?.id || clip.bumper) return null;
+    return {channel: toShareableChannel(clip.source), video: {...clip, id: clip.id}, origin: 'https://nmtv.online'};
+  });
+  readonly captionMask = signal(true);
+  readonly muted = signal(false);
+  readonly volumeLevel = signal(100);
+  readonly showVolume = signal(false);
+  private maskTimer?: number;
+  private volumeTimer?: number;
   readonly pwa = inject(PwaService);
   installHint = signal('');
   async installApp() {
@@ -101,6 +111,9 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.snow?.destroy(); this.snow=undefined; this.tuning.set(false);
   }
   control(action:string) {
+    if (action === 'Volume down') this.adjustVolume(-5);
+    if (action === 'Volume up') this.adjustVolume(5);
+    if (action === 'Mute / unmute') this.toggleMute();
     if(action==='Invite friends') void this.showInvite();
     if(action==='Vote') this.openPanel('controls');
     if(action==='Shuffle options') this.sendEvent('shake');
@@ -184,7 +197,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (next.phase === 'locked' && (prev?.phase !== 'locked' || prev.play !== next.play)) {
       this.revealAt = this.player.position();
     }
-    if (this.host && next.deadline !== prev?.deadline) {
+    if (next.deadline !== prev?.deadline) {
       clearTimeout(this.lockTimer);
       if (next.deadline) this.lockTimer = window.setTimeout(() => void this.poll(), Math.max(0, next.deadline - Date.now() + 20));
     }
@@ -201,6 +214,9 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (next.phase==='open' || next.phase==='locked') this.tuned.set(true);
     this.seconds.set(next.deadline ? Math.max(0, Math.ceil((next.deadline - Date.now()) / 1000)) : null);
     if (this.host && this.panel()!=='refresh' && next.phase !== 'lobby' && next.now.id && this.mediaPlay !== next.play) {
+      clearTimeout(this.maskTimer);
+      this.maskTimer = undefined;
+      this.captionMask.set(true);
       this.mediaPlay = next.play;
       let seconds = 0;
       try {
@@ -230,6 +246,11 @@ export class PartyComponent implements OnInit, OnDestroy {
       sessionStorage.removeItem('party.position');
     }
     if (this.session) localStorage.removeItem('party.member.' + this.session.code);
+    clearTimeout(this.volumeTimer);
+    clearTimeout(this.maskTimer);
+    this.muted.set(false);
+    this.volumeLevel.set(100);
+    this.showVolume.set(false);
     this.session = undefined;
     this.state.set(null);
     this.panel.set(null);
@@ -290,6 +311,9 @@ export class PartyComponent implements OnInit, OnDestroy {
     const session = this.session,
       round = this.state()?.round;
     if (!this.host || !session || !play) return;
+    if (action === 'playing' && this.captionMask() && this.maskTimer === undefined && this.mediaPlay === play) {
+      this.maskTimer = window.setTimeout(() => this.captionMask.set(false), 5000);
+    }
     this.events = this.events.then(async () => {
       if (!this.active || session !== this.session || play !== this.state()?.play) return;
       try {
@@ -312,7 +336,18 @@ export class PartyComponent implements OnInit, OnDestroy {
       }
     });
   }
-  toggleMute() { this.player.toggleMute(); }
+  toggleMute() {
+    const muted = this.player.toggleMute();
+    if (muted !== undefined) this.muted.set(muted);
+  }
+  adjustVolume(step: number) {
+    const level = this.player.volume(step);
+    if (level === undefined) return;
+    this.volumeLevel.set(level);
+    this.showVolume.set(true);
+    clearTimeout(this.volumeTimer);
+    this.volumeTimer = window.setTimeout(() => this.showVolume.set(false), 2000);
+  }
   resume() {
     const state = this.state();
     if (state?.now.id && state.phase === 'loading') {
@@ -427,7 +462,7 @@ export class PartyComponent implements OnInit, OnDestroy {
         this.leave(event.key === 'ArrowUp' ? '/rock' : '/2000s');
         return;
       }
-      if (!this.panel()) { this.player.volume(event.key==='ArrowRight' ? 10 : -10); return; }
+      if (!this.panel()) { this.adjustVolume(event.key === 'ArrowRight' ? 5 : -5); return; }
       const scope = '.dialog';
       const buttons = Array.from(
         document.querySelectorAll<HTMLButtonElement>(scope + ' button:not(:disabled)'),
@@ -445,6 +480,8 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.snow?.destroy(); this.remote.setMenuOpen(false);
     this.active = false;
     clearInterval(this.timer);
+    clearTimeout(this.volumeTimer);
+    clearTimeout(this.maskTimer);
     clearTimeout(this.lockTimer);
     this.player.dispose();
   }

@@ -1,9 +1,8 @@
 <div class="video-player-container">
   <div id="youtube-player"></div>
 
-  <!-- Cover YouTube's title bar and bottom logo row while a new video starts -->
-  <div class="caption-mask top" [class.visible]="captionMask()"></div>
-  <div class="caption-mask bottom" [class.visible]="captionMask()"></div>
+  <app-playback-overlay [captionMask]="captionMask()" [showUnmuteMessage]="showUnmuteMessage()"
+    [showVolumeIndicator]="showVolumeIndicator()" [volumeLevel]="volumeLevel()" />
 
   <!-- Old TV Effect Canvas -->
   <canvas #staticCanvas class="tv-static-canvas" [class.channel-switch]="showChannelSwitchStatic()"
@@ -50,19 +49,6 @@
     }
     }
   </div>
-
-  <!-- Tap to Unmute Message (iOS only) -->
-  @if (showUnmuteMessage()) {
-  <div class="unmute-message">
-    <div class="unmute-content">
-      <i class="bi bi-volume-mute-fill unmute-icon"></i>
-      <div class="unmute-text-group">
-        <div class="unmute-label">MUTED</div>
-        <div class="unmute-subtext">TAP TO UNMUTE</div>
-      </div>
-    </div>
-  </div>
-  }
 
   <!-- Playing Now Overlay -->
   @if (overlayState().playingNow.visible && currentVideo()) {
@@ -114,18 +100,4 @@
   </div>
   }
 
-  <!-- Vintage Volume Indicator -->
-  @if (showVolumeIndicator()) {
-  <div class="volume-indicator">
-    <div class="volume-label">VOLUME</div>
-    <div class="volume">
-      <div class="volume-bar">
-        @for (block of [].constructor(20); track $index) {
-        <div class="volume-block" [class.active]="$index < (volumeLevel() / 5)"></div>
-        }
-      </div>
-      <div class="volume-number">{{ volumeLevel() }}</div>
-    </div>
-  </div>
-  }
 </div>

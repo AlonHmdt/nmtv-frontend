@@ -1,4 +1,4 @@
-export interface Clip {id?:string; title:string; artist?:string; song?:string; year?:number; bumper?:boolean}
+export interface Clip {id?:string; title:string; artist?:string; song?:string; year?:number; source?:string; bumper?:boolean}
 const view = Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
 export interface RoomState {
   code: string;

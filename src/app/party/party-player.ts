@@ -111,8 +111,19 @@ export class PartyPlayer {
     return this.ready && this.player?.getVideoData?.()?.video_id === this.id
       ? Math.max(0, this.player.getDuration() - this.player.getCurrentTime()) : 0;
   }
-  volume(delta:number) { if (this.ready && this.player) this.player.setVolume(Math.min(100,Math.max(0,this.player.getVolume()+delta))); }
-  toggleMute() { if(this.ready && this.player) this.player.isMuted()?this.player.unMute():this.player.mute(); }
+  volume(delta: number): number | undefined {
+    if (!this.ready || !this.player) return;
+    const level = Math.max(0, Math.min(100, this.player.getVolume() + delta));
+    this.player.setVolume(level);
+    return level;
+  }
+  toggleMute(): boolean | undefined {
+    if (!this.ready || !this.player) return;
+    const mute = !this.player.isMuted();
+    if (mute) this.player.mute();
+    else this.player.unMute();
+    return mute;
+  }
   resume() {
     this.player?.playVideo();
   }

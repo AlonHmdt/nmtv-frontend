@@ -3,6 +3,10 @@
   <div #screen class="screen" [hidden]="!host || !state() || state()?.phase==='lobby'"></div>
   @if (state(); as room) {
     @if (host) {
+      @if (room.phase !== 'lobby') {
+        <app-playback-overlay [captionMask]="captionMask()" [showUnmuteMessage]="muted()"
+          [showVolumeIndicator]="showVolume()" [volumeLevel]="volumeLevel()" />
+      }
       <div class="tv-touch" (touchstart)="touchStart($event)" (touchend)="touchEnd($event)" (click)="toggleMute()"></div>
       <div class="nmtv-logo-container">
         <div class="logo-channel-group">
@@ -69,6 +73,12 @@
           <div class="remote-display" aria-live="polite">
             <div class="display-head"><span class="lamp"></span>{{room.phase==='lobby'?'CONNECTED':'ON AIR'}}<small>{{room.code}}</small></div>
             @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{room.guests}} {{room.guests===1?'guest':'guests'}} ready</p> }
+            @else if (room.result && (room.phase === 'locked' || room.now.bumper)) {
+              <div class="guest-result" role="status">
+                <p>🏆 Coming up next</p>
+                <h2>{{room.result.title}}</h2>
+              </div>
+            }
             @else { <h2>{{room.now.title}}</h2> }
           </div>
           @if (room.phase==='open' || room.phase==='paused') {
@@ -81,8 +91,6 @@
               }
             </div>
             @if(room.vote!==null){<div class="receipt"><span aria-live="polite">✓ Vote counted</span><button (click)="vote(null)" [disabled]="busy()||room.phase!=='open'">Undo</button></div>}
-          } @else if(room.result; as result) {
-            <div class="guest-result"><h3>Coming up next</h3><p>{{result.title}}</p></div>
           } @else if(room.phase==='stalled') {<p>Waiting for the host to resume playback.</p>}
           <button class="retro-button invite-key" (click)="showInvite()"><span aria-hidden="true">📲</span> Invite friends</button>
           @if (!pwa.isStandalone()) {
@@ -92,7 +100,7 @@
         </div>
       </section>
     }
-    @if(clipUrl(); as link){<app-share-corner [url]="link" />}
+    @if(clipShare(); as target){<app-share-corner [target]="target" />}
     <app-support-corner />
   } @else if (!tuning()) {
     <section class="guest-stage">

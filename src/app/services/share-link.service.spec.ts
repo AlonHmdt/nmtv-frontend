@@ -344,6 +344,21 @@ describe('ShareLinkService', () => {
       expect(writeText).not.toHaveBeenCalled();
     });
 
+    it('shares the broadcast clip from its source channel when a handset supplies a target', async () => {
+      const nativeShare = jasmine.createSpy('share').and.resolveTo();
+      setNavigatorProperty('share', nativeShare);
+      await service.share('corner', {
+        origin: 'https://nmtv.online',
+        channel: Channel.DECADE_1980S,
+        video: {id: 'dQw4w9WgXcQ'}
+      });
+      expect(nativeShare).toHaveBeenCalledOnceWith({
+        title: "NMTV - Noa's Music Television",
+        text: 'Watch this on NMTV 📺',
+        url: 'https://nmtv.online/1980s?v=dQw4w9WgXcQ'
+      });
+    });
+
     it('reports a dismissed share sheet as cancelled', async () => {
       setNavigatorProperty('share', () => Promise.reject(new DOMException('dismissed', 'AbortError')));
       expect(await service.share()).toBe('cancelled');
