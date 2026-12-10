@@ -151,7 +151,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     if(this.panel()==='refresh' && this.state()?.phase==='open') this.sendEvent('pause');
     if(this.host && this.session && !this.invite()) await this.showInvite(false);
     if (!this.active) return;
-    this.timer = window.setInterval(() => void this.poll(), 1500);
+    this.timer = window.setInterval(() => void this.poll(), 2000);
   }
 
   private track(event: string) {

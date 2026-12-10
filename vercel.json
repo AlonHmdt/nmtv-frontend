@@ -1,5 +1,5 @@
 {
-  "buildCommand": "if [ \"$PARTY_BETA\" = true ]; then npm run build:beta; else npm run build; fi",
+  "buildCommand": "if [ \"$PARTY_BETA\" = true ] || { [ \"$VERCEL_ENV\" = production ] && [ \"$PARTY_BETA\" != false ]; }; then npm run build:beta; else npm run build; fi",
   "outputDirectory": "dist/nmtv-music-channel/browser",
   "redirects": [
     {
