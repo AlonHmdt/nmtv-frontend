@@ -362,7 +362,10 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     // Initialize Old TV effect after view is ready
     if (this.staticCanvas) {
       // Start with channelSwitch mode for power-on effect
-      this.oldTVEffect = new OldTVEffect(this.staticCanvas.nativeElement, 'channelSwitch');
+      // TVs get the lighter version so the effect doesn't stall video playback
+      this.oldTVEffect = new OldTVEffect(this.staticCanvas.nativeElement, 'channelSwitch', {
+        lowPower: this.helpersService.isTV()
+      });
 
       // Use setTimeout to ensure DOM is ready and effect runs properly
       setTimeout(() => {

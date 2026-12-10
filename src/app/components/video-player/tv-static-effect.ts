@@ -1,10 +1,21 @@
 export type EffectMode = 'oldTV' | 'channelSwitch';
 
+export interface OldTVEffectOptions {
+  /**
+   * Lighter settings for weak devices (TVs): fewer frames per second, lower-resolution
+   * snow and fewer tracking specks, so the effect doesn't compete with video playback.
+   */
+  lowPower?: boolean;
+}
+
 function getRandomInt(min: number, max: number): number {
   min = Math.ceil(min);
   max = Math.floor(max);
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
+
+/** How many snow frames are generated up front and then cycled. */
+export const NOISE_FRAME_COUNT = 6;
 
 export class OldTVEffect {
   private canvas: HTMLCanvasElement;
@@ -12,10 +23,12 @@ export class OldTVEffect {
   private animationId: number | null = null;
   private isActive = false;
   private mode: EffectMode = 'oldTV';
+  private readonly lowPower: boolean;
 
-  // Reusable offscreen canvas for snow (avoids allocation every frame)
-  private snowCanvas: HTMLCanvasElement;
-  private snowCtx: CanvasRenderingContext2D;
+  // Snow: a few noise frames generated once per size, then cycled every frame.
+  // Generating fresh noise each frame (≈500k random pixels + a 2MB buffer) stalled slow TVs.
+  private noiseFrames: HTMLCanvasElement[] = [];
+  private lastNoiseFrame = -1;
 
   // Cached static layers (rebuilt only on resize)
   private scanlinesCache: HTMLCanvasElement | null = null;
@@ -27,24 +40,32 @@ export class OldTVEffect {
     miny2: 220,
     maxy: 0,
     num: 70,
-    fps: 60,
-    blur: 1
+    maxTail: 50
   };
 
-  // Throttle to 30fps — noise effect is imperceptible above this on TV
+  // Frame throttle: 30fps normally, 20fps in low-power mode
   private lastFrameTime = 0;
-  private readonly frameDuration = 1000 / 30;
+  private readonly frameDuration: number;
+  // Snow is drawn at 1/2 resolution normally, 1/4 in low-power mode, then scaled up
+  private readonly snowScale: number;
 
-  constructor(canvas: HTMLCanvasElement, mode: EffectMode = 'oldTV') {
+  private readonly onResize = () => this.resize();
+
+  constructor(canvas: HTMLCanvasElement, mode: EffectMode = 'oldTV', options: OldTVEffectOptions = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
     this.mode = mode;
+    this.lowPower = !!options.lowPower;
 
-    this.snowCanvas = document.createElement('canvas');
-    this.snowCtx = this.snowCanvas.getContext('2d')!;
+    this.frameDuration = 1000 / (this.lowPower ? 20 : 30);
+    this.snowScale = this.lowPower ? 4 : 2;
+    if (this.lowPower) {
+      this.vcrConfig.num = 35;
+      this.vcrConfig.maxTail = 25;
+    }
 
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', this.onResize);
   }
 
   private resize(): void {
@@ -52,11 +73,8 @@ export class OldTVEffect {
     this.canvas.height = window.innerHeight;
     this.vcrConfig.maxy = this.canvas.height;
 
-    // Snow canvas runs at half resolution
-    this.snowCanvas.width = Math.floor(this.canvas.width / 2);
-    this.snowCanvas.height = Math.floor(this.canvas.height / 2);
-
-    // Invalidate static caches so they're rebuilt at new size
+    // Invalidate cached layers so they're rebuilt at the new size
+    this.noiseFrames = [];
     this.scanlinesCache = null;
     this.vignetteCache = null;
   }
@@ -112,38 +130,59 @@ export class OldTVEffect {
     this.animationId = requestAnimationFrame((t) => this.animate(t));
   }
 
-  // Generate CRT noise (snow)
-  private drawSnow(width: number, height: number): void {
-    const w = this.snowCanvas.width;
-    const h = this.snowCanvas.height;
-    const imageData = this.snowCtx.createImageData(w, h);
-    const b = new Uint32Array(imageData.data.buffer);
+  // Build the snow frames once for the current size
+  private buildNoiseFrames(width: number, height: number): void {
+    const w = Math.max(1, Math.floor(width / this.snowScale));
+    const h = Math.max(1, Math.floor(height / this.snowScale));
+    this.noiseFrames = [];
 
-    for (let i = 0; i < b.length; i++) {
-      b[i] = ((255 * Math.random()) | 0) << 24;
+    for (let f = 0; f < NOISE_FRAME_COUNT; f++) {
+      const frame = document.createElement('canvas');
+      frame.width = w;
+      frame.height = h;
+      const frameCtx = frame.getContext('2d')!;
+      const imageData = frameCtx.createImageData(w, h);
+      const pixels = new Uint32Array(imageData.data.buffer);
+      for (let i = 0; i < pixels.length; i++) {
+        pixels[i] = ((255 * Math.random()) | 0) << 24;
+      }
+      frameCtx.putImageData(imageData, 0, 0);
+      this.noiseFrames.push(frame);
     }
-    this.snowCtx.putImageData(imageData, 0, 0);
+  }
+
+  // CRT noise (snow): a random pre-built frame each time, never the same one twice in a row
+  private drawSnow(width: number, height: number): void {
+    if (this.noiseFrames.length === 0) {
+      this.buildNoiseFrames(width, height);
+    }
+
+    let index = Math.floor(Math.random() * (this.noiseFrames.length - 1));
+    if (index >= this.lastNoiseFrame) index++;
+    this.lastNoiseFrame = index;
 
     this.ctx.save();
     this.ctx.globalAlpha = this.mode === 'channelSwitch' ? 0.6 : 0.2;
     this.ctx.imageSmoothingEnabled = false;
-    this.ctx.drawImage(this.snowCanvas, 0, 0, width, height);
+    this.ctx.drawImage(this.noiseFrames[index], 0, 0, width, height);
     this.ctx.restore();
   }
 
   // VCR tracking noise
   private drawVCRTracking(width: number, height: number): void {
+    // Invisible during channel switch (alpha 0), so skip the work entirely
+    if (this.mode === 'channelSwitch') return;
+
     const radius = 2;
     let posy1 = this.vcrConfig.miny || 0;
-    let posy2 = this.vcrConfig.maxy || height;
+    const posy2 = this.vcrConfig.maxy || height;
     let posy3 = this.vcrConfig.miny2 || 0;
     const num = this.vcrConfig.num || 20;
 
     this.ctx.save();
     this.ctx.fillStyle = '#fff';
-    this.ctx.globalAlpha = this.mode === 'channelSwitch' ? 0 : 0.4;
+    this.ctx.globalAlpha = 0.4;
 
-    this.ctx.beginPath();
     for (let i = 0; i <= num; i++) {
       const x = Math.random() * width;
       const y1 = getRandomInt(posy1 += 3, posy2);
@@ -155,25 +194,19 @@ export class OldTVEffect {
       this.renderTail(x, y1, radius);
       this.renderTail(x, y2, radius);
     }
-    this.ctx.closePath();
     this.ctx.restore();
   }
 
   private renderTail(x: number, y: number, radius: number): void {
-    const n = getRandomInt(1, 50);
-    const dirs = [1, -1];
+    const n = getRandomInt(1, this.vcrConfig.maxTail);
+    const dir = Math.random() < 0.5 ? 1 : -1;
     let rd = radius;
-    const dir = dirs[Math.floor(Math.random() * dirs.length)];
 
     for (let i = 0; i < n; i++) {
-      const step = 0.01;
-      const r = getRandomInt((rd -= step), radius);
-      let dx = getRandomInt(1, 4);
+      const r = getRandomInt((rd -= 0.01), radius);
+      const dx = getRandomInt(1, 4) * dir;
       radius -= 0.1;
-      dx *= dir;
-
       this.ctx.fillRect((x += dx), y, r, r);
-      this.ctx.fill();
     }
   }
 
@@ -218,6 +251,6 @@ export class OldTVEffect {
 
   destroy(): void {
     this.stop();
-    window.removeEventListener('resize', () => this.resize());
+    window.removeEventListener('resize', this.onResize);
   }
 }
