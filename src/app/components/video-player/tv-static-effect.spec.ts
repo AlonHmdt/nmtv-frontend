@@ -1,8 +1,8 @@
 import { NOISE_FRAME_COUNT, OldTVEffect } from './tv-static-effect';
 
 /**
- * Covers the cost of the VCR / channel-switch static on slow devices:
- * snow is generated once and reused, TVs get a lighter version, and cleanup works.
+ * Covers the VCR / channel-switch static: the full version everywhere, and the
+ * light VCR mode used only by the Android TV app so it doesn't stall playback.
  * Frames are driven by calling the effect's frame handler directly with timestamps.
  */
 describe('OldTVEffect', () => {
@@ -17,6 +17,12 @@ describe('OldTVEffect', () => {
     }
   }
 
+  function make(mode: 'oldTV' | 'channelSwitch', lightVcr = false): any {
+    const fx: any = new OldTVEffect(document.createElement('canvas'), mode, { lightVcr });
+    fx.start();
+    return fx;
+  }
+
   beforeEach(() => {
     canvas = document.createElement('canvas');
     spyOn(window, 'requestAnimationFrame').and.returnValue(1);
@@ -28,9 +34,43 @@ describe('OldTVEffect', () => {
     effect?.destroy();
   });
 
-  describe('snow', () => {
-    beforeEach(() => {
+  describe('full version (web, phones, smart-TV browsers, and channel switches everywhere)', () => {
+    it('draws brand-new snow on every frame in VCR mode', () => {
       effect = new OldTVEffect(canvas, 'oldTV');
+      effect.start();
+      frames(100, 200, 300);
+
+      expect(createImageData).toHaveBeenCalledTimes(3);
+    });
+
+    it('draws brand-new snow on every frame of a channel switch, even in the Android TV app', () => {
+      effect = new OldTVEffect(canvas, 'channelSwitch', { lightVcr: true });
+      effect.start();
+      frames(100, 200, 300);
+
+      expect(createImageData).toHaveBeenCalledTimes(3);
+    });
+
+    it('draws at most 30 frames a second', () => {
+      effect = new OldTVEffect(canvas, 'oldTV');
+      effect.start();
+      const clear = spyOn(effect.ctx, 'clearRect').and.callThrough();
+
+      frames(1000, 1020, 1034, 1050, 1068);
+
+      expect(clear).toHaveBeenCalledTimes(3); // 1000, 1034, 1068 (≥ 33.3ms apart)
+    });
+
+    it('draws snow at half the screen resolution', () => {
+      effect = new OldTVEffect(canvas, 'oldTV');
+
+      expect(effect.snowCanvas.width).toBe(Math.floor(window.innerWidth / 2));
+    });
+  });
+
+  describe('light VCR mode (Android TV app)', () => {
+    beforeEach(() => {
+      effect = new OldTVEffect(canvas, 'oldTV', { lightVcr: true });
       effect.start();
     });
 
@@ -60,60 +100,41 @@ describe('OldTVEffect', () => {
 
       expect(createImageData).toHaveBeenCalledTimes(NOISE_FRAME_COUNT * 2);
     });
-  });
 
-  describe('frame rate', () => {
-    it('draws at most 30 frames a second normally', () => {
-      effect = new OldTVEffect(canvas, 'oldTV');
-      effect.start();
-      const clear = spyOn(effect.ctx, 'clearRect').and.callThrough();
+    it('draws its snow at a quarter of the screen resolution', () => {
+      frames(100);
 
-      frames(1000, 1020, 1034, 1050, 1068);
-
-      expect(clear).toHaveBeenCalledTimes(3); // 1000, 1034, 1068 (≥ 33.3ms apart)
+      expect(effect.noiseFrames[0].width).toBe(Math.floor(window.innerWidth / 4));
     });
 
-    it('draws at most 20 frames a second on TVs', () => {
-      effect = new OldTVEffect(canvas, 'oldTV', { lowPower: true });
-      effect.start();
+    it('draws at most 20 frames a second', () => {
       const clear = spyOn(effect.ctx, 'clearRect').and.callThrough();
 
       frames(1000, 1034, 1050, 1100);
 
       expect(clear).toHaveBeenCalledTimes(3); // 1000, 1050, 1100
     });
-  });
 
-  describe('TV (low-power) version', () => {
-    it('draws its snow at a quarter of the screen resolution instead of half', () => {
-      const normal: any = new OldTVEffect(document.createElement('canvas'), 'oldTV');
-      normal.start();
-      normal.animate(100);
-      const normalWidth = normal.noiseFrames[0].width;
-      normal.destroy();
+    it('draws fewer VCR tracking specks than the full version', () => {
+      spyOn(Math, 'random').and.returnValue(0.99); // longest tails, same choices for both
+      const full = make('oldTV');
+      const fullRects = spyOn(full.ctx, 'fillRect').and.callThrough();
+      full.animate(100);
+      full.destroy();
 
-      effect = new OldTVEffect(canvas, 'oldTV', { lowPower: true });
-      effect.start();
+      const lightRects = spyOn(effect.ctx, 'fillRect').and.callThrough();
       frames(100);
 
-      expect(normalWidth).toBe(Math.floor(window.innerWidth / 2));
-      expect(effect.noiseFrames[0].width).toBe(Math.floor(window.innerWidth / 4));
+      expect(lightRects.calls.count()).toBeLessThan(fullRects.calls.count() / 3);
     });
 
-    it('draws fewer VCR tracking specks', () => {
-      const normal: any = new OldTVEffect(document.createElement('canvas'), 'oldTV');
-      normal.start();
-      const normalRects = spyOn(normal.ctx, 'fillRect').and.callThrough();
-      spyOn(Math, 'random').and.returnValue(0.99); // longest tails, same choices for both
-      normal.animate(100);
-      normal.destroy();
+    it('goes back to the full 30fps static during a channel switch', () => {
+      effect.setMode('channelSwitch');
+      const clear = spyOn(effect.ctx, 'clearRect').and.callThrough();
 
-      effect = new OldTVEffect(canvas, 'oldTV', { lowPower: true });
-      effect.start();
-      const tvRects = spyOn(effect.ctx, 'fillRect').and.callThrough();
-      frames(100);
+      frames(1000, 1034, 1068);
 
-      expect(tvRects.calls.count()).toBeLessThan(normalRects.calls.count() / 3);
+      expect(clear).toHaveBeenCalledTimes(3);
     });
   });
 
