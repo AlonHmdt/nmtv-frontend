@@ -36,6 +36,10 @@ const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
   styleUrl: './party.component.scss',
 })
 export class PartyComponent implements OnInit, OnDestroy {
+  drawLabel(counts: number[]): string {
+    return counts[0] === 0 ? '🎲 No votes · Party pick' : `🎲 Tie-break · ${counts[0]}–${counts[1]}`;
+  }
+
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private modalState = inject(ModalStateService);

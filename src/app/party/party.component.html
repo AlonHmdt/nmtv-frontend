@@ -61,7 +61,10 @@
                 }
                 @if (result.clip.year; as year) {<div class="year">({{year}})</div>}
               </div>
-              <span class="winner-votes"><span aria-hidden="true">🏆</span> {{result.counts[result.winner]}} {{result.counts[result.winner]===1?'vote':'votes'}}</span>
+              <span class="winner-votes">
+                @if (result.tied) { {{ drawLabel(result.counts) }} }
+                @else { 🏆 {{result.counts[result.winner]}} {{result.counts[result.winner]===1?'vote':'votes'}} }
+              </span>
             </div>
             <div class="other-choice">
               <span>{{result.titles[1-result.winner]}}</span>
@@ -79,9 +82,9 @@
             @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{room.guests}} {{room.guests===1?'guest':'guests'}} ready</p> }
             @else if (room.result && room.phase === 'locked' && !room.now.bumper) {
               <div class="guest-result" role="status">
-                <p>🏆 Coming up next</p>
+                <p>{{room.result.tied ? '' : '🏆 '}}Coming up next</p>
                 <h2>{{room.result.title}}</h2>
-                <p class="guest-winner-votes">{{room.result.counts[room.result.winner]}} {{room.result.counts[room.result.winner] === 1 ? 'vote' : 'votes'}}</p>
+                <p class="guest-winner-votes">@if (room.result.tied) { {{ drawLabel(room.result.counts) }} } @else { {{room.result.counts[room.result.winner]}} {{room.result.counts[room.result.winner] === 1 ? 'vote' : 'votes'}} }</p>
                 <p class="guest-other-choice">
                   {{room.result.titles[1 - room.result.winner]}}
                   <strong>{{room.result.counts[1 - room.result.winner]}} {{room.result.counts[1 - room.result.winner] === 1 ? 'vote' : 'votes'}}</strong>
