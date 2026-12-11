@@ -45,7 +45,8 @@
 .invite-key {justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:.6rem}
 .guest-remote input {width:100%;box-sizing:border-box;font:700 1.4rem monospace;letter-spacing:.15em;padding:12px;color:#172213;background:#c2ceb0;border-radius:6px}
 .playing-next {
-  .winner,.other-choice {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 12px}
+  .winner {display:grid;justify-items:center;gap:6px}
+  .other-choice {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 12px}
   .winner-clip,.other-choice span:first-child {min-width:0;overflow-wrap:anywhere}
   .winner-votes,.other-votes {white-space:nowrap;color:#a8e9ed}
   .winner-votes {font-size:clamp(12px, 2vw, 18px);font-weight:bold}
