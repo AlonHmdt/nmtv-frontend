@@ -3,6 +3,8 @@ import { toShareableChannel } from '../utils/share-link.utils';
 import {
   Component,
   computed,
+  effect,
+  viewChild,
   ElementRef,
   HostListener,
   inject,
@@ -20,8 +22,11 @@ import { HelpersService } from '../services/helpers.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { isBackKey } from '../utils/tv-platform.utils';
 import { PwaService } from '../services/pwa.service';
+import { QueueService } from '../services/queue.service';
 import { PartyError, request, RoomState, Session, Welcome } from './party-api';
 import { PartyPlayer } from './party-player';
+
+const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
 
 @Component({
   standalone: true, imports:[PlaybackOverlayComponent, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
@@ -88,6 +93,12 @@ export class PartyComponent implements OnInit, OnDestroy {
   remote = inject(VideoPlayerControlService);
   private helpers = inject(HelpersService);
   readonly isAndroidTv = this.helpers.isAndroidTV();
+  private readonly oldTVEnabled = inject(QueueService).oldTVEnabled;
+  private readonly vcrCanvas = viewChild<ElementRef<HTMLCanvasElement>>('vcrCanvas');
+  readonly vcrActive = computed(() => {
+    const room = this.state();
+    return this.host && !!room && room.phase !== 'lobby' && this.oldTVEnabled();
+  });
   readonly playbackRecovery = signal(false);
   tuned = signal(false);
   tuning = signal(false);
@@ -131,6 +142,17 @@ export class PartyComponent implements OnInit, OnDestroy {
   private exitDecision?: (ok: boolean) => void;
   private returnFocus?: HTMLElement;
   private player = new PartyPlayer((action, play, remaining) => this.sendEvent(action, play, remaining));
+
+  constructor() {
+    effect(onCleanup => {
+      if (!this.vcrActive()) return;
+      const canvas = this.vcrCanvas()?.nativeElement;
+      if (!canvas) return;
+      const vcr = new OldTVEffect(canvas, 'oldTV', { lightVcr: this.isAndroidTv });
+      vcr.start();
+      onCleanup(() => vcr.destroy());
+    });
+  }
 
   async ngOnInit() {
     if (this.host) {
@@ -279,7 +301,11 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.reset();
       if (returnToPower) void this.router.navigateByUrl('/',{replaceUrl:true});
     }
-    this.notice.set(error instanceof Error ? error.message : 'Connection interrupted. Trying again.');
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      this.notice.set(this.session ? ROOM_TIMEOUT : 'The room took too long to respond. Please try again.');
+    } else {
+      this.notice.set(error instanceof Error ? error.message : 'Connection interrupted. Trying again.');
+    }
   }
   private reset() {
     if (!this.host) localStorage.removeItem('party.lastGuest');
@@ -312,6 +338,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     try {
       const state = await request<RoomState>(session.code + '/state', 'GET', undefined, session.token);
       if (this.session === session) {
+        if (this.notice() === ROOM_TIMEOUT) this.notice.set('');
         this.apply(state);
         if (this.host && state.phase === 'open' && !state.deadline && this.player.remaining() > 0)
           this.sendEvent('playing', state.play, this.player.remaining());

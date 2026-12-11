@@ -43,19 +43,24 @@
     @if (partyRemote()) {
       <div class="party-remote-body">
         <app-party-invite class="remote-invite retro-inset-panel" [qr]="partyQr()" [code]="partyCode()" />
-        <div class="channel-list retro-inset-panel party-keys">
-          @if (partyPlaybackRecovery()) {
-            <button class="channel-item retro-button" [attr.tabindex]="isMenuOpen() ? 0 : -1" (click)="command('Retry playback')">
-              <span class="channel-name">Retry playback</span>
-            </button>
-          }
-          @for (action of partyKeys; track action.label) {
-            <button class="channel-item retro-button" [disabled]="partyKeyDisabled(action.label)"
-              [attr.tabindex]="isMenuOpen() && !partyKeyDisabled(action.label) ? 0 : -1" (click)="command(action.label)">
-              <span class="channel-icon" aria-hidden="true">{{action.icon}}</span>
-              <span class="channel-name">{{action.label}}</span>
-            </button>
-          }
+        <div class="party-controls">
+          <div class="channel-list retro-inset-panel party-keys">
+            @if (partyPlaybackRecovery()) {
+              <button class="channel-item retro-button" [attr.tabindex]="isMenuOpen() ? 0 : -1" (click)="command('Retry playback')">
+                <span class="channel-name">Retry playback</span>
+              </button>
+            }
+            @for (action of partyKeys; track action.label) {
+              <button class="channel-item retro-button" [disabled]="partyKeyDisabled(action.label)"
+                [attr.tabindex]="isMenuOpen() && !partyKeyDisabled(action.label) ? 0 : -1" (click)="command(action.label)">
+                <span class="channel-icon" aria-hidden="true">{{action.icon}}</span>
+                <span class="channel-name">{{action.label}}</span>
+              </button>
+            }
+          </div>
+          <div class="menu-actions party-display-actions">
+            <ng-container *ngTemplateOutlet="displaySettings" />
+          </div>
         </div>
       </div>
     } @else {
@@ -98,33 +103,7 @@
         <span class="about-text">About NMTV</span>
       </button>
 
-      <button class="old-tv-button retro-button" (click)="toggleOldTV()" [class.active]="oldTVEnabled()"
-        [attr.tabindex]="isMenuOpen() ? 0 : -1">
-        <div class="toggle-content">
-          <i class="bi bi-magic old-tv-icon"></i>
-          <span class="old-tv-text">VCR Mode</span>
-        </div>
-        <div class="toggle-switch">
-          <div class="toggle-track">
-            <div class="toggle-thumb"></div>
-          </div>
-        </div>
-      </button>
-
-      @if (shouldShowFullScreen()) {
-      <button class="fullscreen-button retro-button" (click)="toggleFullscreen()" [class.active]="isFullscreen()"
-        [attr.tabindex]="isMenuOpen() ? 0 : -1">
-        <div class="toggle-content">
-          <i class="bi bi-arrows-fullscreen fullscreen-icon"></i>
-          <span class="fullscreen-text">Fullscreen</span>
-        </div>
-        <div class="toggle-switch">
-          <div class="toggle-track">
-            <div class="toggle-thumb"></div>
-          </div>
-        </div>
-      </button>
-      }
+      <ng-container *ngTemplateOutlet="displaySettings" />
     </div>
 
     <div class="d-pad-actions-container">
@@ -147,6 +126,36 @@
     </div>
     }
   </div>
+
+  <ng-template #displaySettings>
+      <button class="old-tv-button retro-button" (click)="toggleOldTV()" [class.active]="oldTVEnabled()" [attr.aria-pressed]="oldTVEnabled()"
+        [attr.tabindex]="isMenuOpen() ? 0 : -1">
+        <div class="toggle-content">
+          <i class="bi bi-magic old-tv-icon"></i>
+          <span class="old-tv-text">VCR Mode</span>
+        </div>
+        <div class="toggle-switch">
+          <div class="toggle-track">
+            <div class="toggle-thumb"></div>
+          </div>
+        </div>
+      </button>
+
+      @if (shouldShowFullScreen()) {
+      <button class="fullscreen-button retro-button" (click)="toggleFullscreen()" [class.active]="isFullscreen()" [attr.aria-pressed]="isFullscreen()"
+        [attr.tabindex]="isMenuOpen() ? 0 : -1">
+        <div class="toggle-content">
+          <i class="bi bi-arrows-fullscreen fullscreen-icon"></i>
+          <span class="fullscreen-text">Fullscreen</span>
+        </div>
+        <div class="toggle-switch">
+          <div class="toggle-track">
+            <div class="toggle-thumb"></div>
+          </div>
+        </div>
+      </button>
+      }
+  </ng-template>
 
   <app-party-intro #intro (enter)="openParty()" />
   <!-- Modals -->

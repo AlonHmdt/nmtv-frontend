@@ -1,5 +1,6 @@
 <main class="party" [class.host]="host" [class.guest]="!host">
   <canvas #snow class="snow" [hidden]="!tuning()"></canvas>
+  <canvas #vcrCanvas class="party-vcr" [class.active]="vcrActive()"></canvas>
   <div #screen class="screen" [hidden]="!host || !state() || state()?.phase==='lobby'"></div>
   @if (state(); as room) {
     @if (host) {
@@ -18,7 +19,7 @@
             <button class="header-menu-btn" (click)="remote.setMenuOpen(true)" aria-label="Open remote"><i class="bi bi-list" aria-hidden="true"></i></button>
           }
         </div>
-        <div class="playlist-name-badge">{{room.guests}} {{room.guests===1?'guest':'guests'}} connected</div>
+        <div class="playlist-name-badge">{{room.guests}} in the mix</div>
       </div>
       <app-channel-selector [partyRemote]="true" [partyQr]="invite()?.qr" [partyCode]="room.code"
         [partyLobby]="room.phase==='lobby'" [partyPlaybackRecovery]="playbackRecovery()" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />
@@ -36,7 +37,7 @@
         <div class="playback-help"><p>Playback interrupted</p><button class="retro-button" (click)="sendEvent('retry')">Try again</button></div>
       } @else {
         @if (caption()==='now' && !room.now.bumper) {
-          <div class="overlay playing-now"><div class="overlay-content">
+          <div class="overlay playing-now" animate.leave="animating-out"><div class="overlay-content">
             <div class="label">PLAYING NOW</div>
             @if (room.now.artist && room.now.song) {
               <div class="artist">{{room.now.artist}}</div>
@@ -80,6 +81,11 @@
               <div class="guest-result" role="status">
                 <p>🏆 Coming up next</p>
                 <h2>{{room.result.title}}</h2>
+                <p class="guest-winner-votes">{{room.result.counts[room.result.winner]}} {{room.result.counts[room.result.winner] === 1 ? 'vote' : 'votes'}}</p>
+                <p class="guest-other-choice">
+                  {{room.result.titles[1 - room.result.winner]}}
+                  <strong>{{room.result.counts[1 - room.result.winner]}} {{room.result.counts[1 - room.result.winner] === 1 ? 'vote' : 'votes'}}</strong>
+                </p>
               </div>
             }
             @else {
