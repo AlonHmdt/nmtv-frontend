@@ -23,7 +23,7 @@ interface Youtube {
       host: string;
       videoId: string;
       playerVars: Record<string, string | number>;
-      events: { onReady: (e: Event) => void; onStateChange: (e: Event) => void; onError: (e: Event) => void };
+      events: { onReady: (e: Event) => void; onStateChange: (e: Event) => void; onError: (e: Event) => void; onAutoplayBlocked: (e: { target: Player }) => void };
     },
   ) => Player;
 }
@@ -94,6 +94,9 @@ export class PartyPlayer {
           else if (data === 2 || data === 3) this.report('pause', this.play);
           else if (data === 0) this.report('ended', this.play);
         },
+        onAutoplayBlocked: ({ target }) => {
+          if (target === this.player) this.report('autoplayBlocked', this.play);
+        },
         onError: ({ data, target }) => {
           if (target !== this.player) return;
           const reportedId = target.getVideoData()?.video_id;
@@ -125,7 +128,9 @@ export class PartyPlayer {
     return mute;
   }
   resume() {
-    this.player?.playVideo();
+    if (!this.ready || !this.player) return false;
+    this.player.playVideo();
+    return true;
   }
   dispose() {
     this.key++;

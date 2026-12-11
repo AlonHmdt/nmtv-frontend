@@ -14,12 +14,14 @@
             <img src="/images/nmtv-logo-300.png" srcset="/images/nmtv-logo-200.png 200w, /images/nmtv-logo-300.png 300w" sizes="100px" alt="NMTV" class="nmtv-logo">
           </div>
           <div class="channel-info-row"><div class="channel-badge">🎉 PARTY MODE</div></div>
-          <button class="header-menu-btn" (click)="remote.setMenuOpen(true)" aria-label="Open remote"><i class="bi bi-list" aria-hidden="true"></i></button>
+          @if (!isAndroidTv) {
+            <button class="header-menu-btn" (click)="remote.setMenuOpen(true)" aria-label="Open remote"><i class="bi bi-list" aria-hidden="true"></i></button>
+          }
         </div>
         <div class="playlist-name-badge">{{room.guests}} {{room.guests===1?'guest':'guests'}} connected</div>
       </div>
       <app-channel-selector [partyRemote]="true" [partyQr]="invite()?.qr" [partyCode]="room.code"
-        [partyLobby]="room.phase==='lobby'" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />
+        [partyLobby]="room.phase==='lobby'" [partyPlaybackRecovery]="playbackRecovery()" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />
       @if (room.phase==='lobby') {
         <section class="lobby-stage">
           <div class="lobby-card vintage-texture-bg">
@@ -48,22 +50,23 @@
         @if (caption()==='next' && room.result; as result) {
           <div class="overlay playing-next"><div class="overlay-content">
             <div class="label">COMING UP NEXT</div>
-            @if (result.clip.artist && result.clip.song) {
-              <div class="artist">{{result.clip.artist}}</div>
-              <div class="song">{{result.clip.song}}</div>
-            } @else {
-              <div class="title">{{result.clip.title}}</div>
-            }
-            @if (result.clip.year; as year) {<div class="year">({{year}})</div>}
-            <div class="vote-tally">
-              @for (i of [result.winner, 1-result.winner]; track i) {
-                <div><span>{{result.titles[i]}}</span><b>{{result.counts[i]}} {{result.counts[i]===1?'vote':'votes'}}</b></div>
-              }
+            <div class="winner">
+              <div class="winner-clip">
+                @if (result.clip.artist && result.clip.song) {
+                  <div class="artist">{{result.clip.artist}}</div>
+                  <div class="song">{{result.clip.song}}</div>
+                } @else {
+                  <div class="title">{{result.clip.title}}</div>
+                }
+                @if (result.clip.year; as year) {<div class="year">({{year}})</div>}
+              </div>
+              <span class="winner-votes"><span aria-hidden="true">🏆</span> {{result.counts[result.winner]}} {{result.counts[result.winner]===1?'vote':'votes'}}</span>
+            </div>
+            <div class="other-choice">
+              <span>{{result.titles[1-result.winner]}}</span>
+              <span class="other-votes">{{result.counts[1-result.winner]}} {{result.counts[1-result.winner]===1?'vote':'votes'}}</span>
             </div>
           </div></div>
-        }
-        @if (room.phase==='loading'||room.phase==='paused') {
-          <button class="retro-button playback-help" (click)="resume()">▶ Play / resume</button>
         }
       }
     } @else {
@@ -73,13 +76,16 @@
           <div class="remote-display" aria-live="polite">
             <div class="display-head"><span class="lamp"></span>{{room.phase==='lobby'?'CONNECTED':'ON AIR'}}<small>{{room.code}}</small></div>
             @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{room.guests}} {{room.guests===1?'guest':'guests'}} ready</p> }
-            @else if (room.result && (room.phase === 'locked' || room.now.bumper)) {
+            @else if (room.result && room.phase === 'locked' && !room.now.bumper) {
               <div class="guest-result" role="status">
                 <p>🏆 Coming up next</p>
                 <h2>{{room.result.title}}</h2>
               </div>
             }
-            @else { <h2>{{room.now.title}}</h2> }
+            @else {
+              <h2>{{room.now.title}}</h2>
+              @if (!room.now.bumper && room.now.year; as year) { <p class="clip-year">({{year}})</p> }
+            }
           </div>
           @if (room.canVote !== false && (room.phase==='open' || room.phase==='paused')) {
             <div class="ballot-head"><h3>Pick the next clip</h3><span>{{room.phase==='paused'?'Paused':seconds()===null?'Voting open':seconds()+'s left'}}</span></div>

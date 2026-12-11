@@ -44,9 +44,13 @@
 .receipt button {background:none;color:inherit;border:0;text-decoration:underline;cursor:pointer}
 .invite-key {justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:.6rem}
 .guest-remote input {width:100%;box-sizing:border-box;font:700 1.4rem monospace;letter-spacing:.15em;padding:12px;color:#172213;background:#c2ceb0;border-radius:6px}
-.vote-tally {margin-top:10px;display:grid;gap:4px;font:normal 12px 'Roboto Mono',monospace;letter-spacing:0;text-transform:none}
-.vote-tally div {display:flex;justify-content:space-between;align-items:baseline;gap:1rem;text-align:left}
-.vote-tally b {white-space:nowrap;color:#a8e9ed}
+.playing-next {
+  .winner,.other-choice {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 12px}
+  .winner-clip,.other-choice span:first-child {min-width:0;overflow-wrap:anywhere}
+  .winner-votes,.other-votes {white-space:nowrap;color:#a8e9ed}
+  .winner-votes {font-size:clamp(12px, 2vw, 18px);font-weight:bold}
+  .other-choice {margin-top:10px;font-size:clamp(10px, 1.5vw, 13px);letter-spacing:.04em}
+}
 .playback-help,.notice {position:fixed;left:50%;transform:translateX(-50%);z-index:21;padding:.65rem 1rem;border-radius:6px;background:#151515ed;color:white;text-align:center}
 .playback-help {top:48%}.notice {bottom:5%;max-width:min(72vw,450px);margin:0;font-size:.8rem;z-index:1010;pointer-events:none}
 .backdrop {position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:12px;z-index:1005}

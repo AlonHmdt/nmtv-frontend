@@ -44,6 +44,11 @@
       <div class="party-remote-body">
         <app-party-invite class="remote-invite retro-inset-panel" [qr]="partyQr()" [code]="partyCode()" />
         <div class="channel-list retro-inset-panel party-keys">
+          @if (partyPlaybackRecovery()) {
+            <button class="channel-item retro-button" [attr.tabindex]="isMenuOpen() ? 0 : -1" (click)="command('Retry playback')">
+              <span class="channel-name">Retry playback</span>
+            </button>
+          }
           @for (action of partyKeys; track action.label) {
             <button class="channel-item retro-button" [disabled]="partyKeyDisabled(action.label)"
               [attr.tabindex]="isMenuOpen() && !partyKeyDisabled(action.label) ? 0 : -1" (click)="command(action.label)">

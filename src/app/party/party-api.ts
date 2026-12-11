@@ -38,7 +38,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, t
   const response = await fetch('/api/party/' + path, {
     method, keepalive,
     cache: 'no-store',
-    headers: { 'X-Party-View':view, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    headers: { 'X-Party-View':view, 'X-Party-Visibility': document.hidden ? 'hidden' : 'visible', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(25000),
   });
