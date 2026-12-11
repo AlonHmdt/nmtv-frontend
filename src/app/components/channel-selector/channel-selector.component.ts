@@ -16,7 +16,7 @@ import { HelpersService } from '../../services/helpers.service';
 import { PwaService } from '../../services/pwa.service';
 import { CustomPlaylistService } from '../../services/custom-playlist.service';
 import { ModalStateService } from '../../services/modal-state.service';
-import { ShareLinkService } from '../../services/share-link.service';
+import { ShareLinkService, ShareTarget } from '../../services/share-link.service';
 import { environment } from '../../../environments/environment';
 import { canInstallApk, isBackKey } from '../../utils/tv-platform.utils';
 
@@ -40,6 +40,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   readonly partyEnabled = environment.partyMode;
   private router = inject(Router);
   partyRemote = input(false);
+  partyShareTarget = input<ShareTarget | null>(null);
   canShuffle = input(false);
   partyQr = input<string>();
   partyCode = input('');
@@ -204,7 +205,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
       }
       return;
     }
-    if (this.partyRemote() && !this.isMenuOpen()) return;
+    if (this.partyRemote() && (!this.isMenuOpen() || this.modalState.isAnyModalOpen())) return;
     if (this.partyRemote()) event.stopImmediatePropagation();
     // Escape, or the Back button of a TV remote (Android TV app, Samsung, LG)
     if (isBackKey(event)) {
@@ -549,7 +550,9 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   /** Shares a link to the current channel and the clip playing on it */
   async shareApp(): Promise<void> {
     // The service reports the analytics event, including the outcome
-    const result = await this.shareLinkService.share('menu');
+    const target = this.partyShareTarget();
+    if (this.partyRemote() && !target) return;
+    const result = await this.shareLinkService.share('menu', target ?? undefined);
 
     if (result === 'copied') {
       this.shareCopied.set(true);

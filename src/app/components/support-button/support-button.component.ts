@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HelpersService } from '../../services/helpers.service';
 import { SupportModalComponent } from '../support-modal/support-modal.component';
@@ -21,6 +21,7 @@ declare global {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SupportButtonComponent {
+  readonly buttonTabIndex = input(0);
   private helpersService = inject(HelpersService);
 
   @ViewChild(SupportModalComponent) supportModal?: SupportModalComponent;

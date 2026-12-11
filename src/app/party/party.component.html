@@ -19,9 +19,9 @@
             <button class="header-menu-btn" (click)="remote.setMenuOpen(true)" aria-label="Open remote"><i class="bi bi-list" aria-hidden="true"></i></button>
           }
         </div>
-        <div class="playlist-name-badge">{{room.guests}} in the mix</div>
+        <div class="playlist-name-badge">{{room.guests}} in the party</div>
       </div>
-      <app-channel-selector [partyRemote]="true" [partyQr]="invite()?.qr" [partyCode]="room.code"
+      <app-channel-selector [partyRemote]="true" [partyShareTarget]="clipShare()" [partyQr]="invite()?.qr" [partyCode]="room.code"
         [partyLobby]="room.phase==='lobby'" [partyPlaybackRecovery]="playbackRecovery()" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />
       @if (room.phase==='lobby') {
         <section class="lobby-stage">

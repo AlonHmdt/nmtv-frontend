@@ -603,6 +603,8 @@
   width: 100%;
   pointer-events: none;
 
+  app-support-button { pointer-events: auto; }
+
   @media #{$mobile-and-tablet-portrait} {
     bottom: 8px;
     padding: 0 8px;

@@ -21,6 +21,7 @@ import { VideoPlayerControlService } from '../services/video-player-control.serv
 import { HelpersService } from '../services/helpers.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { isBackKey } from '../utils/tv-platform.utils';
+import { ModalStateService } from '../services/modal-state.service';
 import { PwaService } from '../services/pwa.service';
 import { QueueService } from '../services/queue.service';
 import { PartyError, request, RoomState, Session, Welcome } from './party-api';
@@ -37,6 +38,7 @@ const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
 export class PartyComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private modalState = inject(ModalStateService);
   readonly host = this.route.snapshot.data['host'] === true;
   @ViewChild('screen', { static: true }) screen!: ElementRef<HTMLElement>;
   state = signal<RoomState | null>(null);
@@ -528,7 +530,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
   @HostListener('window:keydown', ['$event'])
   key(event: KeyboardEvent) {
-    if (!this.host || this.remote.isMenuOpen()) return;
+    if (!this.host || this.remote.isMenuOpen() || this.modalState.isAnyModalOpen()) return;
     if (!this.state()) {
       if (event.key === 'Enter' && event.target === document) {
         event.preventDefault();

@@ -59,6 +59,7 @@
             }
           </div>
           <div class="menu-actions party-display-actions">
+            <ng-container *ngTemplateOutlet="aboutAction" />
             <ng-container *ngTemplateOutlet="displaySettings" />
           </div>
         </div>
@@ -98,16 +99,26 @@
         <i class="bi bi-tools settings-icon" aria-hidden="true"></i>
         <span class="settings-text">Mix Master</span>
       </button>
-      <button class="about-button retro-button" (click)="openAbout()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
-        <i class="bi bi-lightbulb about-icon" aria-hidden="true"></i>
-        <span class="about-text">About NMTV</span>
-      </button>
+      <ng-container *ngTemplateOutlet="aboutAction" />
 
       <ng-container *ngTemplateOutlet="displaySettings" />
     </div>
 
+
+    }
+    <ng-container *ngTemplateOutlet="remoteActions" />
+  </div>
+
+  <ng-template #aboutAction>
+      <button class="about-button retro-button" (click)="openAbout()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
+        <i class="bi bi-lightbulb about-icon" aria-hidden="true"></i>
+        <span class="about-text">About NMTV</span>
+      </button>
+  </ng-template>
+
+  <ng-template #remoteActions>
     <div class="d-pad-actions-container">
-      <app-support-button [attr.tabindex]="isMenuOpen() ? 0 : -1"></app-support-button>
+      <app-support-button [buttonTabIndex]="isMenuOpen() ? 0 : -1"></app-support-button>
 
       @if (showInstallButton()) {
       <button class="install-button retro-small-button" (click)="installApp()" [attr.tabindex]="isMenuOpen() ? 0 : -1"
@@ -117,15 +128,15 @@
       </button>
       }
       @if (!isTV()) {
-      <button class="share-button retro-small-button" (click)="shareApp()" [attr.tabindex]="isMenuOpen() ? 0 : -1"
+      <button class="share-button retro-small-button" (click)="shareApp()" [disabled]="partyRemote() && !partyShareTarget()"
+        [attr.tabindex]="isMenuOpen() && (!partyRemote() || partyShareTarget()) ? 0 : -1"
         aria-label="Share what's playing">
         <i class="bi" [class.bi-share-fill]="!shareCopied()" [class.bi-check-lg]="shareCopied()" aria-hidden="true"></i>
         <span>{{ shareCopied() ? 'Copied' : 'Share' }}</span>
       </button>
       }
     </div>
-    }
-  </div>
+  </ng-template>
 
   <ng-template #displaySettings>
       <button class="old-tv-button retro-button" (click)="toggleOldTV()" [class.active]="oldTVEnabled()" [attr.aria-pressed]="oldTVEnabled()"
