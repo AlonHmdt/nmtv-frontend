@@ -29,7 +29,12 @@
             <h1>Join the party</h1>
             @if (invite(); as info) { <img class="lobby-qr" [src]="info.qr" alt="Scan to join the party"> }
             <div class="room-code">ROOM <strong>{{room.code}}</strong></div>
-            <output class="guest-counter" aria-live="polite"><strong>{{room.guests}}</strong> {{room.guests===1?'guest':'guests'}} ready</output>
+            <div class="lobby-count">
+              <output class="guest-counter" aria-live="polite"><strong>{{room.guests}}</strong> in the party</output>
+              @for (id of joinBursts(); track id; let i = $index) {
+                <span class="join-confetti" aria-hidden="true" [style.animation-delay.ms]="i * 100" (animationend)="finishJoinBurst(id)">🎉</span>
+              }
+            </div>
             <button class="retro-button active begin party-begin" (click)="sendEvent('begin')">▶ Start the music</button>
           </div>
         </section>
@@ -79,7 +84,7 @@
           <header class="handset-head"><img src="/images/nmtv-logo-200.png" alt="NMTV"><h1>PARTY MODE</h1></header>
           <div class="remote-display" aria-live="polite">
             <div class="display-head"><span class="lamp"></span>{{room.phase==='lobby'?'CONNECTED':'ON AIR'}}<small>{{room.code}}</small></div>
-            @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{room.guests}} {{room.guests===1?'guest':'guests'}} ready</p> }
+            @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{room.guests}} in the party</p> }
             @else if (room.result && room.phase === 'locked' && !room.now.bumper) {
               <div class="guest-result" role="status">
                 <p>{{room.result.tied ? '' : '🏆 '}}Coming up next</p>

@@ -56,6 +56,10 @@ export class PartyComponent implements OnInit, OnDestroy {
   @ViewChild('screen', { static: true }) screen!: ElementRef<HTMLElement>;
   state = signal<RoomState | null>(null);
   notice = signal('');
+  readonly joinBursts = signal<number[]>([]);
+  finishJoinBurst(id: number) {
+    this.joinBursts.update(bursts => bursts.filter(burst => burst !== id));
+  }
   busy = signal(false);
   invite = signal<{ url: string; qr: string } | null>(null);
   panel = signal<'invite' | 'exit' | 'refresh' | null>(null);
@@ -275,6 +279,15 @@ export class PartyComponent implements OnInit, OnDestroy {
       if (next.deadline) this.lockTimer = window.setTimeout(() => {
         if (this.host || !document.hidden) void this.poll();
       }, Math.max(0, next.deadline - Date.now() + 20));
+    }
+    if (this.host && next.phase === 'lobby' && prev?.phase === 'lobby' && prev.code === next.code) {
+      const joined = next.members - prev.members;
+      if (joined > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const ids = Array.from({length: joined}, (_, i) => prev.members + i + 1);
+        this.joinBursts.update(bursts => [...bursts, ...ids]);
+      }
+    } else if (this.joinBursts().length) {
+      this.joinBursts.set([]);
     }
     this.state.set(next);
     if (next.deadline !== prev?.deadline) this.updateCountdown();
