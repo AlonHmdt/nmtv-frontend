@@ -66,6 +66,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   caption = signal<'now'|'choices'|'next'|null>(null);
   private countdownTimer?: number;
   private noticeTimer?: number;
+  private pollErrorMessage?: string;
   private lockTimer?:number;
   readonly clipShare = computed(() => {
     const clip = this.state()?.now;
@@ -346,8 +347,10 @@ export class PartyComponent implements OnInit, OnDestroy {
       });
     }
   }
-  private failed(error: unknown) {
+  private failed(error: unknown, fromPoll = false) {
     if (!this.active) return;
+    clearTimeout(this.noticeTimer);
+    this.pollErrorMessage = undefined;
     if (error instanceof PartyError && [403, 410].includes(error.status)) {
       const returnToPower = this.host && this.panel()==='refresh';
       this.reset();
@@ -357,6 +360,13 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.notice.set(this.session ? ROOM_TIMEOUT : 'The room took too long to respond. Please try again.');
     } else {
       this.notice.set(error instanceof Error ? error.message : 'Connection interrupted. Trying again.');
+    }
+    if (!this.host && this.session) {
+      const message = this.notice();
+      if (fromPoll) this.pollErrorMessage = message;
+      else this.noticeTimer = window.setTimeout(() => {
+        if (this.notice() === message) this.notice.set('');
+      }, 5000);
     }
   }
   private reset() {
@@ -390,7 +400,8 @@ export class PartyComponent implements OnInit, OnDestroy {
     try {
       const state = await request<RoomState>(session.code + '/state', 'GET', undefined, session.token);
       if (this.session === session) {
-        if (this.notice() === ROOM_TIMEOUT) this.notice.set('');
+        if (this.notice() === this.pollErrorMessage || (this.host && this.notice() === ROOM_TIMEOUT)) this.notice.set('');
+        this.pollErrorMessage = undefined;
         this.apply(state);
         if (this.host && state.phase === 'open' && !state.deadline && this.player.remaining() > 0)
           this.sendEvent('playing', state.play, this.player.remaining());
@@ -401,7 +412,7 @@ export class PartyComponent implements OnInit, OnDestroy {
           );
       }
     } catch (error) {
-      if (this.session === session) this.failed(error);
+      if (this.session === session) this.failed(error, true);
     } finally {
       this.fetching = false;
       if (this.refreshOnReturn) {
