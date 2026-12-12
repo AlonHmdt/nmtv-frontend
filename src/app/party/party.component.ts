@@ -173,6 +173,8 @@ export class PartyComponent implements OnInit, OnDestroy {
     });
   }
 
+  private joinOnVisibility = false;
+
   async ngOnInit() {
     if (this.host) {
       const saved = sessionStorage.getItem('party.host');
@@ -184,7 +186,8 @@ export class PartyComponent implements OnInit, OnDestroy {
         }
       }
     } else if (/^[A-Z2-9]{6}$/.test(this.code)) {
-      await this.enter();
+      if (document.hidden) this.joinOnVisibility = true;
+      else await this.enter();
     }
     if (this.host && this.session && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type==='reload')
       this.openPanel('refresh');
@@ -205,6 +208,10 @@ export class PartyComponent implements OnInit, OnDestroy {
   @HostListener('document:visibilitychange')
   guestVisibilityChanged() {
     if (this.host || !this.active) return;
+    if (this.joinOnVisibility && !document.hidden) {
+      this.joinOnVisibility = false;
+      void this.enter();
+    }
     if (this.timer !== undefined) this.schedulePolling();
     this.updateCountdown();
     if (document.hidden) {
@@ -244,22 +251,12 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.notice.set('');
     try {
       const code = this.code.trim().toUpperCase();
-      const saved = !this.host && localStorage.getItem('party.member.' + code);
-      if (saved) {
-        this.session = { code, token: saved };
-        const state = await request<RoomState>(code + '/state', 'GET', undefined, saved);
-        this.apply(state);
+      if (!this.host && navigator.locks) {
+        await navigator.locks.request('party.join.' + code, () => this.connectToRoom(code));
       } else {
-        const reply = await request<Welcome>(this.host ? 'rooms' : code + '/join', 'POST', {});
-        if (!this.active) return;
-        this.session = { code: reply.state.code, token: reply.token };
-        if (this.host) {
-          sessionStorage.setItem('party.host', JSON.stringify(this.session));
-          if (reply.voterToken) localStorage.setItem('party.member.' + this.session.code, reply.voterToken);
-        } else localStorage.setItem('party.member.' + this.session.code, reply.token);
-        this.apply(reply.state);
-        this.track(this.host ? 'Room Created' : 'Guest Joined');
+        await this.connectToRoom(code);
       }
+      if (!this.active || !this.session) return;
       if (this.host) await this.showInvite(false);
       if (!this.host) localStorage.setItem('party.lastGuest',JSON.stringify({code:this.session!.code,at:Date.now()}));
       if (!this.host) history.replaceState(history.state, '', '/party#' + this.session!.code);
@@ -267,6 +264,30 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.failed(error);
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  private async connectToRoom(code: string) {
+    if (!this.active) return;
+    const saved = !this.host && localStorage.getItem('party.member.' + code);
+    if (saved) {
+      this.session = { code, token: saved };
+      const state = await request<RoomState>(code + '/state', 'GET', undefined, saved);
+      this.apply(state);
+    } else {
+      const reply = await request<Welcome>(this.host ? 'rooms' : code + '/join', 'POST', {});
+      if (!this.host) localStorage.setItem('party.member.' + code, reply.token);
+      if (!this.active) {
+        if (!this.host) void request(code + '/leave', 'POST', {}, reply.token, true).catch(() => {});
+        return;
+      }
+      this.session = { code: reply.state.code, token: reply.token };
+      if (this.host) {
+        sessionStorage.setItem('party.host', JSON.stringify(this.session));
+        if (reply.voterToken) localStorage.setItem('party.member.' + this.session.code, reply.voterToken);
+      }
+      this.apply(reply.state);
+      this.track(this.host ? 'Room Created' : 'Guest Joined');
     }
   }
 
