@@ -16,15 +16,19 @@ export class HelpersService {
         return /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
     }
 
+    isAndroidApp(): boolean {
+        return typeof navigator !== 'undefined' && /\bNMTV_Android(?:TV|Remote|Touch)\b/i.test(navigator.userAgent);
+    }
+
     isAndroidTV(): boolean {
-        if (typeof navigator === 'undefined' || typeof window === 'undefined') {
-            return false;
-        }
+        if (typeof navigator === 'undefined') return false;
 
-        const ua = navigator.userAgent.toLowerCase();
+        const ua = navigator.userAgent;
+        if (/\bNMTV_AndroidRemote\b/i.test(ua)) return true;
 
-        // Check for our custom identifier from the Android TV app
-        return ua.includes('nmtv_androidtv');
+        // Older APKs used the same marker on every device.
+        return /\bNMTV_AndroidTV\b/i.test(ua) &&
+            (this.getTvPlatform() !== null || !navigator.maxTouchPoints);
     }
 
     /** The smart-TV platform of the current browser, or null when it isn't a TV. */
@@ -37,7 +41,7 @@ export class HelpersService {
 
     /** A smart TV's built-in browser (Samsung, LG, Fire TV...), not our Android TV app. */
     isTvBrowser(): boolean {
-        return !this.isAndroidTV() && this.getTvPlatform() !== null;
+        return !this.isAndroidApp() && this.getTvPlatform() !== null;
     }
 
     /** Any TV: our Android TV app or a smart TV's browser. Use for remote-control UI. */

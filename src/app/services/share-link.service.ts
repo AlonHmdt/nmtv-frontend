@@ -111,14 +111,18 @@ export class ShareLinkService {
     return buildShareLink(origin, this.queueService.currentChannel(), videoId);
   }
 
+  getShareUrlFor(target?: ShareTarget): string {
+    return target ? buildShareLink(target.origin, target.channel, target.video.id) : this.getShareUrl();
+  }
+
   /**
    * Opens the device share sheet when there is one, otherwise copies the link.
    * Reports a "Share App Clicked" analytics event with what was shared and how it went.
    *
-   * @param source - Which button was used: the channel menu or the corner triangle
+   * @param source - Which button was used: the channel menu or the corner icon
    */
   async share(source: ShareSource = 'menu', target?: ShareTarget): Promise<ShareResult> {
-    const url = target ? buildShareLink(target.origin, target.channel, target.video.id) : this.getShareUrl();
+    const url = this.getShareUrlFor(target);
     const method = this.hasNativeShare() ? 'native' : 'clipboard';
     const result = method === 'native' ? await this.shareNative(url) : await this.copyLink(url);
 

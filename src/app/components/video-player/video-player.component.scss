@@ -170,6 +170,10 @@
     bottom: 40px;
     font-size: 20px;
   }
+
+  @media #{$mobile-and-tablet-portrait} {
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @keyframes special-notice-fade {

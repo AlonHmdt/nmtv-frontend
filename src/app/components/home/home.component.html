@@ -1,8 +1,10 @@
 <app-power-button [isLoading]="isLoading()" [loadingProgress]="loadingProgress()" [isPoweredOn]="isPoweredOn()" [backendIsReady]="backendIsReady()" (powerOn)="onPowerOn()" />
 
 @if (isPoweredOn()) {
-<app-video-player [isChannelSelectorOpen]="isChannelSelectorOpen()" />
+<app-video-player #player [isChannelSelectorOpen]="isChannelSelectorOpen()" />
 <app-channel-selector (powerOff)="onPowerOff()" (menuStateChange)="onMenuStateChange($event)" />
-<app-support-corner />
-<app-share-corner />
+<div class="corner-actions" [style.visibility]="player.showChannelSwitchStatic() ? 'hidden' : null">
+  <app-share-corner />
+  <app-support-corner />
+</div>
 }

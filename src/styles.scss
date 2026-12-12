@@ -1,5 +1,22 @@
 @use 'styles/breakpoints' as *;
 
+.corner-actions {
+  position: fixed;
+  left: 6px;
+  left: max(6px, env(safe-area-inset-left, 0px));
+  bottom: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 50;
+  display: grid;
+  grid-template-columns: repeat(2, 44px);
+  pointer-events: none;
+
+  app-support-corner {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
 /* Import VCR OSD Mono font for authentic CRT display */
 @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
 

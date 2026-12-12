@@ -32,9 +32,7 @@
       </div>
       @if (!isAndroidTv()) {
       <button class="header-menu-btn" (click)="toggleMenu()"
-        [attr.aria-label]="specialEventBadge() ? 'Menu: ' + specialEventLabel() + ' is on' : 'Menu'">
-        <i class="bi bi-list"></i>
-      </button>
+        [attr.aria-label]="specialEventBadge() ? 'Menu: ' + specialEventLabel() + ' is on' : 'Menu'"></button>
       }
     </div>
     @if (currentVideo() && !currentVideo().isBumper) {

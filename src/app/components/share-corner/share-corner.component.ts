@@ -2,16 +2,11 @@ import { Component, inject, input, signal, ChangeDetectionStrategy, OnDestroy } 
 import { HelpersService } from '../../services/helpers.service';
 import { ShareLinkService, ShareTarget } from '../../services/share-link.service';
 
-/**
- * Small "Share" triangle pinned to the bottom-left corner, mirroring the
- * "Buy me a coffee" triangle on the right. Shares a link to the current channel and clip.
- * Hidden on TVs (nothing to share to, and the remote can't easily reach it).
- */
 @Component({
   selector: 'app-share-corner',
   standalone: true,
   templateUrl: './share-corner.component.html',
-  styleUrls: ['./share-corner.component.scss'],
+  styleUrl: '../../../styles/corner-action.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ShareCornerComponent implements OnDestroy {
@@ -20,7 +15,6 @@ export class ShareCornerComponent implements OnDestroy {
 
   readonly target = input<ShareTarget>();
   readonly visible = !this.helpersService.isTV();
-  readonly allowPartyShare = !this.helpersService.isAndroidTV();
 
   // Briefly true after the link was copied, so the corner can confirm it
   readonly copied = signal(false);

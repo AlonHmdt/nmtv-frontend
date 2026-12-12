@@ -130,7 +130,7 @@
   }
 
   @media #{$mobile-and-tablet-portrait} {
-    bottom: 40px;
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
     gap: 12px;
   }
 }

@@ -30,11 +30,10 @@ describe('SupportCornerComponent', () => {
     expect(fixture.nativeElement.querySelector('.support-qr')).toBeNull();
   });
 
-  it('shows a QR code instead of the link on TVs', async () => {
+  it('leaves the TV screen clear for playback', async () => {
     await create(true);
 
-    const qr = fixture.nativeElement.querySelector('.support-qr img') as HTMLImageElement | null;
-    expect(qr?.getAttribute('src')).toBe('/images/qr-code.png');
+    expect(fixture.nativeElement.querySelector('img')).toBeNull();
     expect(fixture.nativeElement.querySelector('a.support-corner')).toBeNull();
   });
 });

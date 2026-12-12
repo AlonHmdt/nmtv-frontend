@@ -8,14 +8,13 @@ describe('ShareCornerComponent', () => {
   let fixture: ComponentFixture<ShareCornerComponent>;
   let share: jasmine.Spy;
   let isTV: boolean;
-  let isApk: boolean;
 
   function button(): HTMLButtonElement | null {
     return fixture.nativeElement.querySelector('button.share-corner');
   }
 
-  function labelText(): string {
-    return fixture.nativeElement.querySelector('.label')?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+  function statusText(): string {
+    return fixture.nativeElement.querySelector('[role="status"]')?.textContent.trim() ?? '';
   }
 
   async function create(shareResult: ShareResult = 'copied'): Promise<void> {
@@ -26,7 +25,7 @@ describe('ShareCornerComponent', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: ShareLinkService, useValue: { share } },
-        { provide: HelpersService, useValue: { isTV: () => isTV, isAndroidTV: () => isApk } }
+        { provide: HelpersService, useValue: { isTV: () => isTV } }
       ]
     }).compileComponents();
 
@@ -36,7 +35,6 @@ describe('ShareCornerComponent', () => {
 
   beforeEach(() => {
     isTV = false;
-    isApk = false;
   });
 
   afterEach(() => {
@@ -47,7 +45,7 @@ describe('ShareCornerComponent', () => {
     await create();
 
     expect(button()).not.toBeNull();
-    expect(labelText()).toContain('Share this clip');
+    expect(button()?.getAttribute('aria-label')).toBe("Share what's playing");
   });
 
   it('is hidden on TVs', async () => {
@@ -57,8 +55,8 @@ describe('ShareCornerComponent', () => {
     expect(button()).toBeNull();
   });
 
-  it('hides the share corner in the TV APK even with an explicit Party clip', async () => {
-    isTV = isApk = true;
+  it('hides the share corner on TV even with an explicit Party clip', async () => {
+    isTV = true;
     await create();
     fixture.componentRef.setInput('target', {channel: null, origin: 'https://nmtv.online', video: {id: 'dQw4w9WgXcQ'}});
     await fixture.whenStable();
@@ -80,7 +78,7 @@ describe('ShareCornerComponent', () => {
     await fixture.componentInstance.onClick();
     await fixture.whenStable();
 
-    expect(labelText()).toContain('Link copied!');
+    expect(statusText()).toBe('Link copied');
     expect(button()!.classList).toContain('copied');
   });
 
@@ -105,8 +103,7 @@ describe('ShareCornerComponent', () => {
     await fixture.componentInstance.onClick();
     await fixture.whenStable();
 
-    expect(labelText()).toContain('Share this clip');
-    expect(labelText()).not.toContain('Link copied!');
+    expect(statusText()).toBe('');
   });
 
   it('shows no confirmation when sharing was cancelled or failed', async () => {

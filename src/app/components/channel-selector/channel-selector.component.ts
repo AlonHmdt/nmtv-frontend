@@ -12,6 +12,7 @@ import { InstallModalComponent } from '../install-modal/install-modal.component'
 import { PartyInviteComponent } from '../party-invite/party-invite.component';
 import { PartyIntroComponent } from '../party-intro/party-intro.component';
 import { SupportButtonComponent } from '../support-button/support-button.component';
+import { TvQrModalComponent } from '../tv-qr-modal/tv-qr-modal.component';
 import { HelpersService } from '../../services/helpers.service';
 import { PwaService } from '../../services/pwa.service';
 import { CustomPlaylistService } from '../../services/custom-playlist.service';
@@ -31,7 +32,7 @@ declare global {
 @Component({
   selector: 'app-channel-selector',
   standalone: true,
-  imports: [CommonModule, SettingsModalComponent, AboutModalComponent, InstallModalComponent, SupportButtonComponent, PartyIntroComponent, PartyInviteComponent],
+  imports: [CommonModule, SettingsModalComponent, AboutModalComponent, InstallModalComponent, SupportButtonComponent, TvQrModalComponent, PartyIntroComponent, PartyInviteComponent],
   templateUrl: './channel-selector.component.html',
   styleUrls: ['./channel-selector.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -76,12 +77,14 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   // Briefly true after the share link was copied, so the button can confirm it
   shareCopied = signal(false);
   private shareCopiedTimeout: number | null = null;
+  private shareQrLoading = false;
 
   public isSpecialChannelEnabled = signal(false); // Change to signal
 
   @ViewChild(SettingsModalComponent) settingsModal?: SettingsModalComponent;
   @ViewChild(AboutModalComponent) aboutModal?: AboutModalComponent;
   @ViewChild(InstallModalComponent) installModal?: InstallModalComponent;
+  @ViewChild(TvQrModalComponent) tvQrModal?: TvQrModalComponent;
 
   powerOff = output<void>();
   menuStateChange = output<boolean>(); // Emit menu open/close state
@@ -120,7 +123,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   showInstallButton = computed(() => {
     // Hidden in our Android TV app (already installed). In TV browsers, shown only where
     // the APK can be installed (Fire TV / Android TV); Samsung and LG can't install it.
-    if (this.helpersService.isAndroidTV()) return false;
+    if (this.helpersService.isAndroidApp()) return false;
     if (this.helpersService.isTvBrowser()) return canInstallApk(this.helpersService.getTvPlatform());
     return true;
   });
@@ -205,15 +208,10 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
       }
       return;
     }
-    if (this.partyRemote() && (!this.isMenuOpen() || this.modalState.isAnyModalOpen())) return;
+    if (this.modalState.isAnyModalOpen() || (this.partyRemote() && !this.isMenuOpen())) return;
     if (this.partyRemote()) event.stopImmediatePropagation();
     // Escape, or the Back button of a TV remote (Android TV app, Samsung, LG)
     if (isBackKey(event)) {
-      // Don't handle if a modal is open - let the modal handle it
-      if (this.modalState.isAnyModalOpen()) {
-        return;
-      }
-
       event.preventDefault();
       if (this.isMenuOpen()) {
         // Close menu if open, and drop focus from its (now hidden) buttons
@@ -547,11 +545,25 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
     this.installModal?.open();
   }
 
+  openSupportQr(): void {
+    this.tvQrModal?.open({
+      title: 'Support NMTV',
+      instruction: 'Scan with your phone to buy me a coffee.',
+      url: 'buymeacoffee.com/alonhmdt',
+      qr: '/images/qr-code.png'
+    });
+  }
+
   /** Shares a link to the current channel and the clip playing on it */
   async shareApp(): Promise<void> {
     // The service reports the analytics event, including the outcome
     const target = this.partyShareTarget();
     if (this.partyRemote() && !target) return;
+    if (this.isTV()) {
+      await this.openShareQr(target ?? undefined);
+      return;
+    }
+
     const result = await this.shareLinkService.share('menu', target ?? undefined);
 
     if (result === 'copied') {
@@ -561,6 +573,30 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
       }
       this.shareCopiedTimeout = window.setTimeout(() => this.shareCopied.set(false), 2000);
     }
+  }
+
+  private async openShareQr(target?: ShareTarget): Promise<void> {
+    if (this.shareQrLoading) return;
+    this.shareQrLoading = true;
+    const url = this.shareLinkService.getShareUrlFor(target);
+    let qr: string | undefined;
+    try {
+      const { default: qrCode } = await import('qrcode');
+      qr = await qrCode.toDataURL(url, { width: 240, margin: 4 });
+    } catch {
+      // The link is still available if QR rendering fails.
+    } finally {
+      this.shareQrLoading = false;
+    }
+
+    if (!this.isMenuOpen() || this.modalState.isAnyModalOpen()) return;
+    this.track('Share QR Opened', { source: 'menu' });
+    this.tvQrModal?.open({
+      title: 'Share what’s playing',
+      instruction: qr ? 'Scan with your phone to open this link.' : 'Open this link on your phone.',
+      url,
+      qr
+    });
   }
 
   onSpecialChannelClick(): void {

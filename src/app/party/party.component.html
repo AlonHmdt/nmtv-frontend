@@ -16,7 +16,7 @@
           </div>
           <div class="channel-info-row"><div class="channel-badge">🎉 PARTY MODE</div></div>
           @if (!isAndroidTv) {
-            <button class="header-menu-btn" (click)="remote.setMenuOpen(true)" aria-label="Open remote"><i class="bi bi-list" aria-hidden="true"></i></button>
+            <button class="header-menu-btn" (click)="remote.setMenuOpen(true)" aria-label="Open remote"></button>
           }
         </div>
         <div class="playlist-name-badge party-status">
@@ -28,11 +28,16 @@
       </div>
       <app-channel-selector [partyRemote]="true" [partyShareTarget]="clipShare()" [partyQr]="invite()?.qr" [partyCode]="room.code"
         [partyLobby]="room.phase==='lobby'" [partyPlaybackRecovery]="playbackRecovery()" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />
+      @if (invite()?.qr; as qr) {
+        <figure class="party-join">
+          <figcaption>Join the party</figcaption>
+          <img [src]="qr" alt="Scan to join room {{room.code}}">
+        </figure>
+      }
       @if (room.phase==='lobby') {
         <section class="lobby-stage">
           <div class="lobby-card vintage-texture-bg">
-            <h1>Join the party</h1>
-            @if (invite(); as info) { <img class="lobby-qr" [src]="info.qr" alt="Scan to join the party"> }
+            <h1>Party lobby</h1>
             <div class="room-code">ROOM <strong>{{room.code}}</strong></div>
             <div class="lobby-count">
               <output class="guest-counter" aria-live="polite"><strong>{{room.guests}}</strong> in the party</output>
@@ -149,8 +154,10 @@
         </div>
       </section>
     }
-    @if(clipShare(); as target){<app-share-corner [target]="target" />}
-    <app-support-corner />
+    <div class="corner-actions" [style.visibility]="tuning() ? 'hidden' : null">
+      @if (clipShare(); as target) { <app-share-corner [target]="target" /> }
+      <app-support-corner />
+    </div>
   } @else if (!tuning()) {
     <section class="guest-stage">
       <div class="guest-remote vintage-texture-bg">

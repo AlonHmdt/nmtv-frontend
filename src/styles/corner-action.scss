@@ -1,0 +1,57 @@
+.corner-action {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-decoration: none;
+  color: #e38280;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover, &:focus-visible {
+    color: #ffb8b1;
+  }
+
+  &:focus-visible {
+    border-radius: 50%;
+    outline: 2px solid currentColor;
+    outline-offset: -6px;
+  }
+
+  &.copied {
+    color: #97d49a;
+
+    .corner-lamp {
+      border-color: #4d7e52;
+      background: #13351b;
+    }
+  }
+}
+
+.corner-lamp {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid #7d363c;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #4e1b20, #240c10);
+  box-shadow: 0 0 0 2px #12090b, 0 0 6px #641d2566;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.corner-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

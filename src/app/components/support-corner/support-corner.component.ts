@@ -1,23 +1,18 @@
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { HelpersService } from '../../services/helpers.service';
 
-/**
- * Small "Buy me a coffee" triangle pinned to the bottom-right corner.
- * On TVs (our app and TV browsers) it's a small QR code instead: the remote can't click
- * a link, but viewers can scan it with their phone.
- */
 @Component({
   selector: 'app-support-corner',
   standalone: true,
   templateUrl: './support-corner.component.html',
-  styleUrls: ['./support-corner.component.scss'],
+  styleUrl: '../../../styles/corner-action.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SupportCornerComponent {
   private helpersService = inject(HelpersService);
 
   readonly url = 'https://buymeacoffee.com/alonhmdt';
-  readonly isTV = this.helpersService.isTV();
+  readonly visible = !this.helpersService.isTV();
 
   onClick(): void {
     if (typeof window !== 'undefined' && window.umami) {

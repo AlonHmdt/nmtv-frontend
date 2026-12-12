@@ -1,0 +1,65 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: #000c;
+  pointer-events: auto;
+}
+
+.modal-content {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(440px, 94vw);
+  max-height: 94vh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid #414141;
+  border-radius: 12px;
+  color: #fff;
+  text-align: center;
+  font-family: 'Roboto Mono', monospace;
+}
+
+.modal-content h2 {
+  margin: 0 30px;
+  font-size: clamp(16px, 3.5vh, 24px);
+}
+
+.modal-content p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.modal-content img {
+  display: block;
+  width: min(200px, 48vh);
+  background: #fff;
+  padding: 6px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+.modal-content code {
+  max-width: 100%;
+  color: #ffdb87;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.close-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}

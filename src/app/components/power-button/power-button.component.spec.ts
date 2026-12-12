@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HelpersService } from '../../services/helpers.service';
 import { ShareLinkService } from '../../services/share-link.service';
 import { SupportersService } from '../../services/supporters.service';
 import { PowerButtonComponent } from './power-button.component';
@@ -51,7 +52,10 @@ describe('PowerButtonComponent - shared clip notice', () => {
 });
 
 describe('PowerButtonComponent - supporter thank-you', () => {
-  async function render(picked: { name: string } | null): Promise<ComponentFixture<PowerButtonComponent>> {
+  async function render(
+    picked: { name: string } | null,
+    device: ReturnType<HelpersService['getDeviceType']> = 'desktop'
+  ): Promise<ComponentFixture<PowerButtonComponent>> {
     await TestBed.configureTestingModule({
       imports: [PowerButtonComponent],
       providers: [
@@ -61,6 +65,7 @@ describe('PowerButtonComponent - supporter thank-you', () => {
       ]
     }).compileComponents();
 
+    spyOn(TestBed.inject(HelpersService), 'getDeviceType').and.returnValue(device);
     const fixture = TestBed.createComponent(PowerButtonComponent);
     await fixture.whenStable();
     return fixture;
@@ -97,5 +102,21 @@ describe('PowerButtonComponent - supporter thank-you', () => {
 
     expect(supportLine(fixture)).toBe('Enjoying NMTV? Help keep the music playing!');
     expect(fixture.nativeElement.querySelector('.supporter-name')).toBeNull();
+  });
+
+  it('shows the donation QR on the Android TV startup screen', async () => {
+    const fixture = await render({ name: 'Dana' }, 'androidtv');
+
+    expect(fixture.nativeElement.querySelector('img.qr-code-small')?.getAttribute('src')).toBe('/images/qr-code.png');
+    expect(fixture.nativeElement.querySelector('.support-buttons-row a')).toBeNull();
+  });
+
+  it('shows the donation banner on a touch device', async () => {
+    const fixture = await render({ name: 'Dana' }, 'mobile');
+
+    expect(fixture.nativeElement.querySelector('.support-buttons-row a')?.getAttribute('href'))
+      .toBe('https://www.buymeacoffee.com/alonhmdt');
+    expect(fixture.nativeElement.querySelector('.support-buttons-row img')?.getAttribute('alt')).toBe('Buy me a coffee');
+    expect(fixture.nativeElement.querySelector('img.qr-code-small')).toBeNull();
   });
 });

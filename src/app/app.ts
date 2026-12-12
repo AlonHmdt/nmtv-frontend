@@ -56,7 +56,7 @@ export class App implements OnInit {
    */
   private trackTvVisit(): void {
     const isApp = this.helpersService.isAndroidTV();
-    const platform = isApp ? 'androidtv' : this.helpersService.getTvPlatform();
+    const platform = isApp ? 'androidtv' : this.helpersService.isTvBrowser() ? this.helpersService.getTvPlatform() : null;
     if (!platform) return;
 
     const eventData = { platform, source: isApp ? 'app' : 'browser' };
