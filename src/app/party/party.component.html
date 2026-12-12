@@ -28,7 +28,7 @@
       </div>
       <app-channel-selector [partyRemote]="true" [partyShareTarget]="clipShare()" [partyQr]="invite()?.qr" [partyCode]="room.code"
         [partyLobby]="room.phase==='lobby'" [partyPlaybackRecovery]="playbackRecovery()" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />
-      @if (invite()?.qr; as qr) {
+      @if (room.phase !== 'lobby' && invite()?.qr; as qr) {
         <figure class="party-join">
           <figcaption>Join the party</figcaption>
           <img [src]="qr" alt="Scan to join room {{room.code}}">
@@ -37,7 +37,10 @@
       @if (room.phase==='lobby') {
         <section class="lobby-stage">
           <div class="lobby-card vintage-texture-bg">
-            <h1>Party lobby</h1>
+            <h1>Join the party</h1>
+            @if (invite(); as info) {
+              <img class="lobby-qr" [src]="info.qr" alt="Scan to join room {{room.code}}">
+            }
             <div class="room-code">ROOM <strong>{{room.code}}</strong></div>
             <div class="lobby-count">
               <output class="guest-counter" aria-live="polite"><strong>{{room.guests}}</strong> in the party</output>
