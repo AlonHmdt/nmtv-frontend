@@ -1,5 +1,8 @@
 @use '../../styles/breakpoints' as *;
 
+$option-a: #ffac80;
+$option-b: #a6bdf1;
+
 :host { position:fixed; inset:0; display:block; overflow:auto; background:#080808; color:#eee; font-family:'Roboto Mono',monospace; }
 .party { min-height:100%; }
 .screen,.tv-touch,.snow,.party-vcr {position:fixed;inset:0;width:100%;height:100%}
@@ -80,7 +83,7 @@
 .handset-head img {width:55px;height:auto;filter:grayscale(1);opacity:.84}
 .handset-head h1 {margin:0;color:#ccc}
 .remote-display {background:#b8c5a2;color:#232c1a;padding:15px;border:5px solid #10120e;border-radius:8px;box-shadow:inset 2px 3px 8px #2d342a77}
-.display-head {display:flex;align-items:center;gap:6px;font-weight:bold;font-size:10px;letter-spacing:.08em}
+.display-head {display:flex;align-items:center;gap:6px;font-weight:bold;font-size:11px;letter-spacing:.08em}
 .display-head small {margin-left:auto;font-size:11px}
 .lamp {width:7px;height:7px;background:currentColor;border-radius:50%}
 .remote-display h2 {font-size:clamp(18px,4vw,24px);line-height:1.18;margin-top:10px}
@@ -88,25 +91,49 @@
 .ballot-head {justify-content:space-between;gap:5px}
 .ballot-head h3,.guest-result h3 {margin:0;font-size:14px}
 .choices {display:grid;gap:9px;padding:10px}
-.choice {display:flex;align-items:center;text-align:left;gap:12px;min-height:60px;width:100%}
-.choice b {font-size:1.2rem;min-width:1.3rem}
-.choice strong {margin-left:auto}
-.receipt {display:flex;align-items:center;justify-content:space-between;font-size:.8rem;color:#eedb8a}
-.receipt button {background:none;color:inherit;border:0;text-decoration:underline;cursor:pointer}
-.invite-key {justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:.6rem}
+.choice {
+  display:flex;
+  align-items:center;
+  text-align:left;
+  gap:12px;
+  min-height:60px;
+  width:100%;
+  padding:10px 12px;
+  background:linear-gradient(#414141,#292929);
+  color:#eee;
+  font:700 14px/1.35 'Roboto Mono',monospace;
+  overflow-wrap:anywhere;
+  border:1px solid #565656;
+  border-radius:6px;
+  box-shadow:inset 0 1px #ffffff25,0 3px #10120e;
+  cursor:pointer;
+}
+.choice b {font-size:17px;flex:none}
+.choice.active {
+  background:#232c1a;
+  color:#b8c5a2;
+  border-color:#b8c5a2;
+  box-shadow:inset 0 2px 4px #10120e;
+}
+.choice:active {transform:translateY(2px)}
+.choice strong {margin-left:auto;font-size:18px}
+.guest .corner-actions {filter:grayscale(1)}
+.receipt {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#ccc}
+.receipt button {font:inherit;background:none;color:inherit;border:0;text-decoration:underline;cursor:pointer}
+.remote-actions {display:flex;gap:10px;margin-top:auto}
+.remote-actions button {flex:1;min-height:44px;padding:6px;font-size:12px;color:#ded9c8}
 .song-lyrics {min-width:0}
-.song-lyrics summary {box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 14px;cursor:pointer;font-size:16px;text-align:left}
+.song-lyrics summary {box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 14px;cursor:pointer;font-size:14px;color:#fff;border-color:#777;text-align:left}
 .song-lyrics summary::-webkit-details-marker {display:none}
 .song-lyrics summary::after {content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .song-lyrics[open] summary::after {transform:rotate(225deg)}
 .song-lyrics[open] summary {margin-bottom:8px}
 .song-lyrics summary:focus-visible {outline:2px solid #ffd166;outline-offset:3px}
-.lyrics-icon {font-size:20px;color:#eedb8a}
+.lyrics-icon {font-size:20px;color:#badca5}
 .song-lyrics small {margin-left:auto;font-size:11px;font-weight:normal}
-.song-credits {font-size:11px;line-height:1.35;color:#c6c4bb;border-left:2px solid #56574f;padding:1px 9px}
-.song-credits header {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0}
-.song-credits header strong {font-size:11px;text-transform:uppercase;letter-spacing:.08em}
-.song-credits a {color:inherit;font-size:11px}
+.song-credits {font-size:12px;line-height:1.4;color:#c6c4bb;overflow-wrap:anywhere}
+.song-credits summary {cursor:pointer;padding:12px 4px}
+.song-credits a {display:inline-block;color:inherit;padding:8px 0}
 .song-credits dl {display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:4px 0 0}
 .song-credits dd {margin:0}
 .song-lyrics iframe {display:block;width:100%;height:clamp(180px,34dvh,320px);border:0;background:#fff}
@@ -115,11 +142,50 @@
 .party-status {display:grid;justify-items:start;gap:3px}
 .vote-clock {font-variant-numeric:tabular-nums}
 .vote-clock strong {font-weight:inherit;color:#ffdc72}
-.tv-ballot {width:min(88vw,820px);padding:clamp(12px,2vh,24px) clamp(16px,2.5vw,40px);pointer-events:none;display:grid;gap:.55em;background:#111318f2;text-align:left;animation-delay:.5s;animation-fill-mode:both}
+.tv-ballot {
+  width: min(88vw, 750px);
+  padding: 16px 26px 10px;
+  pointer-events: none;
+  display: grid;
+  background: #202020f5;
+  color: #eee;
+  border: 1px solid #ffffff35;
+  box-shadow: 0 6px 18px #0006;
+  text-align: left;
+  animation-delay: .5s;
+  animation-fill-mode: both;
+}
 .tv-ballot.animating-out {animation-delay:0s}
-.ballot-label {font-size:clamp(12px,1.1vw,20px);font-weight:bold}
-.ballot-label,.ballot-option b {color:#ffdc72}
-.ballot-option {display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:.7em;font-size:clamp(16px,1.8vw,32px);line-height:1.2;font-weight:bold;overflow-wrap:anywhere}
+.ballot-label {font-size:12px;font-weight:bold;color:#ccc}
+.tv-ballot .ballot-option {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  letter-spacing: 1px;
+  color: inherit;
+  text-shadow: none;
+  line-height: 1.2;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.ballot-option + .ballot-option {border-top:1px solid #ffffff26}
+.ballot-option b {
+  padding-left: 4px;
+  font: 700 25px/1.2 'Roboto Mono',monospace;
+  color: $option-a;
+  border-right: 1px solid #ffffff38;
+  letter-spacing: normal;
+}
+.ballot-option:last-child b {color:$option-b}
+.choice b {
+  background: #b8c5a2;
+  color: #232c1a;
+  padding: .15em .4em;
+  border-radius: 4px;
+  letter-spacing: normal;
+}
 .playing-next {
   .song,.title {font-size:clamp(21px,2.2vw,38px);font-weight:bold}
   .artist {font-size:clamp(16px,1.6vw,26px)}
@@ -143,7 +209,6 @@
 .dialog p {margin:0}.dialog img,.dialog .room-code {justify-self:center}.dialog a {color:#edd999;overflow-wrap:anywhere;font-size:13px}
 @media(max-width:650px) and (orientation:portrait) { .lobby-stage {padding:135px 12px 65px}.guest-stage {align-content:start} }
 
-.install-key {justify-self:center; min-height:40px; padding:.3rem .8rem; border:0; background:none; color:#ded9c8; text-decoration:underline; text-underline-offset:3px; font:inherit; cursor:pointer;}
 .install-hint {color:#e2d9bf; font-size:12px; line-height:1.5;}
 
 .lobby-count {position:relative}
@@ -153,4 +218,64 @@
   from {opacity:0;transform:translateY(0) scale(.5) rotate(-15deg)}
   25% {opacity:1}
   to {opacity:0;transform:translate(10px,-28px) scale(1.15) rotate(8deg)}
+}
+
+@media (max-width: 650px) {
+  .handset {
+    padding: 0;
+    grid-template-columns: minmax(0,1fr);
+    .guest-remote {
+      width: 100%;
+      min-height: 100dvh;
+      border-radius: 20px;
+      border-width: 4px;
+      padding: max(10px,env(safe-area-inset-top)) 5vw calc(54px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: clamp(9px,1.4dvh,14px);
+    }
+    .handset-head {padding-bottom:6px}
+    .handset-head img {width:48px}
+    .remote-display {
+      min-height: 12dvh;
+      display: grid;
+      align-content: center;
+      overflow-wrap: anywhere;
+    }
+    .remote-display h2 {font-size:21px}
+    .ballot-head {margin-top:clamp(0px,4dvh - 24px,12px)}
+    .choices {gap:17px;padding:13px 12px 18px}
+    .choice {
+      min-height:clamp(62px,9dvh,86px);
+      border:1px solid #191919;
+      border-radius:22px;
+      position:relative;
+      padding:10px 36px 10px 16px;
+      font-size:14px;
+      gap:14px;
+      color:#eee;
+      background:linear-gradient(#494949,#343434 55%,#303030);
+      box-shadow:inset 0 2px 3px #ffffff30,inset 0 -2px 3px #0004,0 5px #212121,0 7px 3px #000;
+      transition:transform 80ms,box-shadow 80ms;
+    }
+    .choice:first-child {--key-ink:#{$option-a}}
+    .choice:nth-child(2) {--key-ink:#{$option-b}}
+    .choice b {
+      padding:0 14px 0 2px;
+      border-radius:0;
+      border-right:1px solid #ffffff30;
+      background:none;
+      color:var(--key-ink);
+      font-size:26px;
+      line-height:1.25;
+      text-shadow:0 2px #171717;
+    }
+    .choice:active,.choice.active {
+      transform:translateY(4px);
+      background:#292929;
+      box-shadow:inset 0 3px 6px #0009,0 2px #111;
+    }
+    .choice strong {position:absolute;right:12px;color:var(--key-ink);text-shadow:0 0 8px currentColor}
+    .song-lyrics iframe {height:clamp(240px,52dvh,580px)}
+  }
 }

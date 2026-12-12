@@ -211,6 +211,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (!this.active) return;
     this.updateCountdown();
     if (this.host) return;
+    this.trackLyrics();
     if (this.joinOnVisibility && !document.hidden) {
       this.joinOnVisibility = false;
       void this.enter();
@@ -240,6 +241,22 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (remaining > 0) {
       const delay = seconds > 30 ? remaining - 30000 : remaining - (seconds - 1) * 1000;
       this.countdownTimer = window.setTimeout(() => this.updateCountdown(), delay);
+    }
+  }
+
+  private lyricsAvailablePlay?: number;
+  private lyricsOpenedPlay?: number;
+
+  trackLyrics(opened = false) {
+    const room = this.state();
+    if (this.host || document.hidden || !room?.songInfo?.genius || !window.umami) return;
+    if (this.lyricsAvailablePlay !== room.play) {
+      this.lyricsAvailablePlay = room.play;
+      this.track('Lyrics Available');
+    }
+    if (opened && this.lyricsOpenedPlay !== room.play) {
+      this.lyricsOpenedPlay = room.play;
+      this.track('Lyrics Opened');
     }
   }
 
@@ -313,6 +330,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.joinBursts.set([]);
     }
     this.state.set(next);
+    this.trackLyrics();
     if (next.deadline !== prev?.deadline) this.updateCountdown();
     const time = this.player.position();
     const remaining = this.player.remaining();
@@ -370,6 +388,8 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
   }
   private reset() {
+    this.lyricsAvailablePlay = undefined;
+    this.lyricsOpenedPlay = undefined;
     if (!this.host) localStorage.removeItem('party.lastGuest');
     if (this.host) {
       sessionStorage.removeItem('party.host');

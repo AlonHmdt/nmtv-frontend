@@ -67,7 +67,7 @@
           <section class="overlay overlay-content tv-ballot" animate.leave="animating-out" aria-label="Voting options">
             <div class="ballot-label">Pick the next clip</div>
             @for (title of room.options; track $index) {
-              <div class="ballot-option"><b>{{$index===0?'A':'B'}}</b><span>{{title}}</span></div>
+              <div class="ballot-option song"><b>{{$index===0?'A':'B'}}</b><span>{{title}}</span></div>
             }
           </section>
         }
@@ -97,7 +97,7 @@
         }
       }
     } @else {
-      <section class="guest-stage">
+      <section class="guest-stage handset">
         <div class="guest-remote vintage-texture-bg">
           <header class="handset-head"><img src="/images/nmtv-logo-200.png" alt="NMTV"><h1>PARTY MODE</h1></header>
           <div class="remote-display" aria-live="polite">
@@ -123,7 +123,7 @@
             <div class="ballot-head"><h3>Pick the next clip</h3><span>{{room.phase==='paused'?'Paused':seconds()===null?'Voting open':seconds()+'s left'}}</span></div>
             <div class="choices retro-inset-panel">
               @for (title of room.options; track $index) {
-                <button class="retro-button choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||room.phase!=='open'" (click)="vote($index)">
+                <button class="choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||room.phase!=='open'" (click)="vote($index)">
                   <b>{{$index===0?'A':'B'}}</b><span>{{title}}</span>@if(room.vote===$index){<strong>✓</strong>}
                 </button>
               }
@@ -131,7 +131,7 @@
             @if(room.vote!==null){<div class="receipt"><span aria-live="polite">✓ Vote counted</span><button (click)="vote(null)" [disabled]="busy()||room.phase!=='open'">Undo</button></div>}
           } @else if(room.phase==='stalled') {<p>Waiting for the host to resume playback.</p>}
           @for (genius of room.songInfo?.genius ? [room.songInfo!.genius!] : []; track genius.id) {
-            <details class="song-lyrics">
+            <details #lyrics class="song-lyrics" (toggle)="lyrics.open && trackLyrics(true)">
               <summary #lyricsSummary class="retro-button"><span aria-hidden="true" class="lyrics-icon">♫</span> Lyrics <small>via Genius</small></summary>
               @defer (on interaction(lyricsSummary)) {
                 <iframe [src]="lyricsFrame()" [title]="room.now.title + ' — lyrics on Genius'"
@@ -141,16 +141,19 @@
             </details>
           }
           @if (room.songInfo?.credits; as credits) {
-            <section class="song-credits" aria-label="Song credits">
-              <header><strong>Song credits</strong><a [href]="credits.url" target="_blank" rel="noopener noreferrer">MusicBrainz ↗</a></header>
+            <details class="song-credits">
+              <summary>Song credits</summary>
               <dl>@for (row of credits.rows; track row.role) {<dt>{{row.role}}</dt><dd>{{row.names}}</dd>}</dl>
-            </section>
+              <a [href]="credits.url" target="_blank" rel="noopener noreferrer">MusicBrainz ↗</a>
+            </details>
           }
-          <button class="retro-button invite-key" (click)="showInvite()"><span aria-hidden="true">📲</span> Invite friends</button>
-          @if (!pwa.isStandalone()) {
-            <button class="install-key" (click)="installApp()">Install NMTV</button>
-            @if (installHint(); as hint) { <p class="install-hint" role="status">{{hint}}</p> }
-          }
+          <div class="remote-actions">
+            <button class="retro-button invite-key" (click)="showInvite()">Invite friends</button>
+            @if (!pwa.isStandalone()) {
+              <button class="retro-button install-key" (click)="installApp()">Install NMTV</button>
+            }
+          </div>
+          @if (!pwa.isStandalone() && installHint(); as hint) { <p class="install-hint" role="status">{{hint}}</p> }
         </div>
       </section>
     }
