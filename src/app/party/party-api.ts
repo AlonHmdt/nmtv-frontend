@@ -7,6 +7,10 @@ export interface RoomState {
   round: number;
   phase: 'lobby' | 'loading' | 'break' | 'open' | 'paused' | 'locked' | 'linear' | 'stalled';
   now: Clip;
+  songInfo?: {
+    genius?: { id: number; url: string };
+    credits?: { url: string; rows: { role: string; names: string }[] };
+  };
   options: string[];
   vote: number | null;
   canVote?: boolean;

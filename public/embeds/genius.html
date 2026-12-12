@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Lyrics from Genius</title>
+<base target="_blank">
+<style>
+  :root { color-scheme: dark; background: #191919; }
+  body { margin: 12px; background: #fff; color: #171717; font: 16px/1.5 system-ui, sans-serif;
+    filter: invert(.93) hue-rotate(180deg); }
+</style>
+<body>
+<script>
+  const id = location.hash.slice(1);
+  if (/^[1-9][0-9]{0,14}$/.test(id)) {
+    const mount = document.createElement('div');
+    mount.className = 'rg_embed_link';
+    mount.id = 'rg_embed_link_' + id;
+    mount.dataset.songId = id;
+    document.body.append(mount);
+    // The official widget writes its markup while this document is being parsed.
+    document.write('<script crossorigin src="https://genius.com/songs/' + id + '/embed.js"><\/script>');
+  }
+</script>
+</body></html>

@@ -107,6 +107,22 @@
             </div>
             @if(room.vote!==null){<div class="receipt"><span aria-live="polite">✓ Vote counted</span><button (click)="vote(null)" [disabled]="busy()||room.phase!=='open'">Undo</button></div>}
           } @else if(room.phase==='stalled') {<p>Waiting for the host to resume playback.</p>}
+          @for (genius of room.songInfo?.genius ? [room.songInfo!.genius!] : []; track genius.id) {
+            <details class="song-lyrics">
+              <summary #lyricsSummary class="retro-button"><span aria-hidden="true" class="lyrics-icon">♫</span> Lyrics <small>via Genius</small></summary>
+              @defer (on interaction(lyricsSummary)) {
+                <iframe [src]="lyricsFrame()" [title]="room.now.title + ' — lyrics on Genius'"
+                  sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+                <a [href]="genius.url" target="_blank" rel="noopener noreferrer">Open on Genius ↗</a>
+              }
+            </details>
+          }
+          @if (room.songInfo?.credits; as credits) {
+            <section class="song-credits" aria-label="Song credits">
+              <header><strong>Song credits</strong><a [href]="credits.url" target="_blank" rel="noopener noreferrer">MusicBrainz ↗</a></header>
+              <dl>@for (row of credits.rows; track row.role) {<dt>{{row.role}}</dt><dd>{{row.names}}</dd>}</dl>
+            </section>
+          }
           <button class="retro-button invite-key" (click)="showInvite()"><span aria-hidden="true">📲</span> Invite friends</button>
           @if (!pwa.isStandalone()) {
             <button class="install-key" (click)="installApp()">Install NMTV</button>

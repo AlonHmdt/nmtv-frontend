@@ -26,6 +26,7 @@ import { PwaService } from '../services/pwa.service';
 import { QueueService } from '../services/queue.service';
 import { PartyError, request, RoomState, Session, Welcome } from './party-api';
 import { PartyPlayer } from './party-player';
+import { DomSanitizer } from '@angular/platform-browser';
 
 const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
 
@@ -44,6 +45,14 @@ export class PartyComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private modalState = inject(ModalStateService);
   readonly host = this.route.snapshot.data['host'] === true;
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly geniusId = computed(() => this.state()?.songInfo?.genius?.id);
+  readonly lyricsFrame = computed(() => {
+    const id = this.geniusId();
+    return id && Number.isSafeInteger(id) && id > 0
+      ? this.sanitizer.bypassSecurityTrustResourceUrl('/embeds/genius.html#' + id)
+      : null;
+  });
   @ViewChild('screen', { static: true }) screen!: ElementRef<HTMLElement>;
   state = signal<RoomState | null>(null);
   notice = signal('');

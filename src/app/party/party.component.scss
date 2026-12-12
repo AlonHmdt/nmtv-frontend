@@ -48,6 +48,23 @@
 .receipt {display:flex;align-items:center;justify-content:space-between;font-size:.8rem;color:#eedb8a}
 .receipt button {background:none;color:inherit;border:0;text-decoration:underline;cursor:pointer}
 .invite-key {justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:.6rem}
+.song-lyrics {min-width:0}
+.song-lyrics summary {box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 14px;cursor:pointer;font-size:16px;text-align:left}
+.song-lyrics summary::-webkit-details-marker {display:none}
+.song-lyrics summary::after {content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.song-lyrics[open] summary::after {transform:rotate(225deg)}
+.song-lyrics[open] summary {margin-bottom:8px}
+.song-lyrics summary:focus-visible {outline:2px solid #ffd166;outline-offset:3px}
+.lyrics-icon {font-size:20px;color:#eedb8a}
+.song-lyrics small {margin-left:auto;font-size:11px;font-weight:normal}
+.song-credits {font-size:11px;line-height:1.35;color:#c6c4bb;border-left:2px solid #56574f;padding:1px 9px}
+.song-credits header {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0}
+.song-credits header strong {font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.song-credits a {color:inherit;font-size:11px}
+.song-credits dl {display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:4px 0 0}
+.song-credits dd {margin:0}
+.song-lyrics iframe {display:block;width:100%;height:clamp(180px,34dvh,320px);border:0;background:#fff}
+.song-lyrics a {display:inline-block;padding:12px 2px;color:#eedb8a;font-size:12px}
 .guest-remote input {width:100%;box-sizing:border-box;font:700 1.4rem monospace;letter-spacing:.15em;padding:12px;color:#172213;background:#c2ceb0;border-radius:6px}
 .playing-next {
   .winner {display:grid;justify-items:center;gap:6px}
