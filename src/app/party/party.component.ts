@@ -34,7 +34,7 @@ const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
   standalone: true, imports:[PlaybackOverlayComponent, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
-  styleUrl: './party.component.scss',
+  styleUrls: ['../../styles/_broadcast-brand.scss', './party.component.scss'],
 })
 export class PartyComponent implements OnInit, OnDestroy {
   drawLabel(counts: number[]): string {
