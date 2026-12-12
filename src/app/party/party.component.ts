@@ -63,7 +63,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   busy = signal(false);
   invite = signal<{ url: string; qr: string } | null>(null);
   panel = signal<'invite' | 'exit' | 'refresh' | null>(null);
-  caption = signal<'now'|'next'|null>(null);
+  caption = signal<'now'|'choices'|'next'|null>(null);
   private countdownTimer?: number;
   private noticeTimer?: number;
   private lockTimer?:number;
@@ -207,13 +207,14 @@ export class PartyComponent implements OnInit, OnDestroy {
 
   @HostListener('document:visibilitychange')
   guestVisibilityChanged() {
-    if (this.host || !this.active) return;
+    if (!this.active) return;
+    this.updateCountdown();
+    if (this.host) return;
     if (this.joinOnVisibility && !document.hidden) {
       this.joinOnVisibility = false;
       void this.enter();
     }
     if (this.timer !== undefined) this.schedulePolling();
-    this.updateCountdown();
     if (document.hidden) {
       const session = this.session;
       // Send the hidden heartbeat even if a foreground poll is still running.
@@ -228,7 +229,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   private updateCountdown() {
     clearTimeout(this.countdownTimer);
     const deadline = this.state()?.deadline;
-    if (this.host || document.hidden || !deadline) {
+    if (document.hidden || !deadline) {
       this.seconds.set(null);
       return;
     }
@@ -317,6 +318,8 @@ export class PartyComponent implements OnInit, OnDestroy {
     const nowTitle = (time >= 10 && time < 20) || (time + remaining > 60 && remaining <= 50 && remaining > 29.5);
     this.caption.set(!this.host || next.now.bumper ? null :
       next.phase === 'locked' ? 'next' :
+      next.play !== this.mediaPlay ? null :
+      next.phase === 'open' && next.options.length === 2 && time >= 20 && time < 30 ? 'choices' :
       ['open','linear','paused'].includes(next.phase) && nowTitle ? 'now' : null);
     if (next.phase === 'lobby' && prev?.phase !== 'lobby' && this.host)
       setTimeout(() => document.querySelector<HTMLButtonElement>('.party-begin')?.focus());

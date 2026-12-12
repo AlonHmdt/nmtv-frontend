@@ -66,13 +66,26 @@
 .song-lyrics iframe {display:block;width:100%;height:clamp(180px,34dvh,320px);border:0;background:#fff}
 .song-lyrics a {display:inline-block;padding:12px 2px;color:#eedb8a;font-size:12px}
 .guest-remote input {width:100%;box-sizing:border-box;font:700 1.4rem monospace;letter-spacing:.15em;padding:12px;color:#172213;background:#c2ceb0;border-radius:6px}
+.party-status {display:grid;justify-items:start;gap:3px}
+.vote-clock {font-variant-numeric:tabular-nums}
+.vote-clock strong {font-weight:inherit;color:#ffdc72}
+.tv-ballot {width:min(88vw,820px);padding:clamp(12px,2vh,24px) clamp(16px,2.5vw,40px);pointer-events:none;display:grid;gap:.55em;background:#111318f2;text-align:left;animation-delay:.5s;animation-fill-mode:both}
+.tv-ballot.animating-out {animation-delay:0s}
+.ballot-label {font-size:clamp(12px,1.1vw,20px);font-weight:bold}
+.ballot-label,.ballot-option b {color:#ffdc72}
+.ballot-option {display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:.7em;font-size:clamp(16px,1.8vw,32px);line-height:1.2;font-weight:bold;overflow-wrap:anywhere}
 .playing-next {
+  .song,.title {font-size:clamp(21px,2.2vw,38px);font-weight:bold}
+  .artist {font-size:clamp(16px,1.6vw,26px)}
   .winner {display:grid;justify-items:center;gap:6px}
   .other-choice {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 12px}
   .winner-clip,.other-choice span:first-child {min-width:0;overflow-wrap:anywhere}
   .winner-votes,.other-votes {white-space:nowrap;color:#a8e9ed}
   .winner-votes {font-size:clamp(12px, 2vw, 18px);font-weight:bold}
-  .other-choice {margin-top:10px;font-size:clamp(10px, 1.5vw, 13px);letter-spacing:.04em}
+  .other-choice {margin-top:10px;border-top:1px solid #ffffff38;padding-top:.55em;font-size:clamp(10px, 1.5vw, 13px);letter-spacing:.04em}
+}
+@media (prefers-reduced-motion:reduce) {
+  .tv-ballot,.tv-ballot.animating-out {animation:none}
 }
 .playback-help,.notice {position:fixed;left:50%;transform:translateX(-50%);z-index:21;padding:.65rem 1rem;border-radius:6px;background:#151515ed;color:white;text-align:center}
 .playback-help {top:48%}.notice {bottom:5%;max-width:min(72vw,450px);margin:0;font-size:.8rem;z-index:1010;pointer-events:none}
