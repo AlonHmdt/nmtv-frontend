@@ -2,7 +2,7 @@
 
 @if (isPoweredOn()) {
 <app-video-player #player [isChannelSelectorOpen]="isChannelSelectorOpen()" />
-<app-channel-selector (powerOff)="onPowerOff()" (menuStateChange)="onMenuStateChange($event)" />
+<app-channel-selector [style.display]="player.showChannelSwitchStatic() ? 'none' : null" (powerOff)="onPowerOff()" (menuStateChange)="onMenuStateChange($event)" />
 <div class="corner-actions" [style.visibility]="player.showChannelSwitchStatic() ? 'hidden' : null">
   <app-share-corner />
   <app-support-corner />

@@ -51,6 +51,7 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
+  height: 100vh;
   height: 100dvh;
   background: rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(2px);
@@ -63,6 +64,7 @@
   transform: translate(-50%, -50%);
   width: 90%;
   max-width: 800px;
+  max-height: 90vh;
   max-height: 90dvh;
   display: flex;
   flex-direction: column;
@@ -71,6 +73,7 @@
   @media #{$mobile-and-tablet-landscape} {
     width: 95%;
     max-width: none;
+    height: 95vh;
     height: 95dvh;
     border-width: 4px;
     border-radius: 16px;

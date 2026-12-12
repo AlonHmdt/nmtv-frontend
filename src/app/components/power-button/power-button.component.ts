@@ -1,6 +1,5 @@
-import { Component, output, input, ChangeDetectionStrategy, ViewChild, ElementRef, signal, effect, untracked, ChangeDetectorRef, inject, computed } from '@angular/core';
+import { Component, output, input, ChangeDetectionStrategy, signal, effect, untracked, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { OldTVEffect } from '../video-player/tv-static-effect';
 import { HelpersService } from '../../services/helpers.service';
 import { ShareLinkService } from '../../services/share-link.service';
 import { SupportersService } from '../../services/supporters.service';
@@ -15,7 +14,6 @@ import { APP_VERSION } from '../../app-version';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PowerButtonComponent {
-  private cdr = inject(ChangeDetectorRef);
   private helpersService = inject(HelpersService);
   private shareLinkService = inject(ShareLinkService);
   private supportersService = inject(SupportersService);
@@ -29,10 +27,6 @@ export class PowerButtonComponent {
   protected readonly sharedClipNotice = computed(() =>
     this.shareLinkService.sharedClipPending() ? 'Someone taped this one for you' : null
   );
-  @ViewChild('staticCanvas') staticCanvas?: ElementRef<HTMLCanvasElement>;
-
-  private oldTVEffect: OldTVEffect | null = null;
-  private effectTimeout: number | null = null;
 
   // Inputs/Outputs
   isLoading = input<boolean>(false);
@@ -42,7 +36,6 @@ export class PowerButtonComponent {
   powerOn = output<void>();
 
   // Local state for animation
-  isAnimating = signal(false);
   showLoadingContent = signal(false); // Start as false, will be set based on isLoading
   isFadingOut = signal(false);
 
@@ -59,11 +52,9 @@ export class PowerButtonComponent {
 
       if (!poweredOn) {
         untracked(() => {
-          this.isAnimating.set(false);
           this.showLoadingContent.set(false);
           this.isFadingOut.set(false);
         });
-        this.cleanup();
       }
     });
 
@@ -99,23 +90,10 @@ export class PowerButtonComponent {
 
   ngOnDestroy(): void {
     window.removeEventListener('keydown', this.handleEnterKey);
-    this.helpersService.stopStaticSound();
-    this.cleanup();
-  }
-
-  private cleanup(): void {
-    if (this.oldTVEffect) {
-      this.oldTVEffect.destroy();
-      this.oldTVEffect = null;
-    }
-    if (this.effectTimeout) {
-      clearTimeout(this.effectTimeout);
-      this.effectTimeout = null;
-    }
   }
 
   handleEnterKey = (event: KeyboardEvent) => {
-    if (event.code === 'Enter' && !this.isLoading() && !this.isPoweredOn()) {
+    if (!event.defaultPrevented && (event.key === 'Enter' || event.code === 'Enter' || event.keyCode === 13)) {
       this.onPowerClick();
     }
   };
@@ -125,42 +103,9 @@ export class PowerButtonComponent {
   }
 
   onPowerClick(): void {
-    if (this.isLoading()) {
-      return;
+    if (!this.isLoading() && !this.isPoweredOn()) {
+      this.powerOn.emit();
     }
-
-    // Clean up any existing effect and timeouts
-    this.cleanup();
-
-    // Start animation immediately
-    this.isAnimating.set(true);
-
-    // Play static sound effect
-    this.helpersService.playStaticSound();
-
-    // Start the power-on sequence
-    // Small delay to ensure canvas is rendered
-    setTimeout(() => {
-      if (this.staticCanvas) {
-        // Always create a fresh effect for consistent behavior with channelSwitch mode
-        this.oldTVEffect = new OldTVEffect(this.staticCanvas.nativeElement, 'channelSwitch');
-        this.oldTVEffect.start();
-
-        // Emit power on event immediately so video starts loading
-        this.powerOn.emit();
-
-        // Hide the screen after the effect completes
-        this.effectTimeout = window.setTimeout(() => {
-          if (this.oldTVEffect) {
-            this.oldTVEffect.stop();
-          }
-          // Stop static sound when effect ends
-          this.helpersService.stopStaticSound();
-          this.isAnimating.set(false);
-          this.cdr.markForCheck();
-        }, 1500);
-      }
-    }, 50);
   }
 
   trackProductHuntClick(): void {

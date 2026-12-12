@@ -1,3 +1,5 @@
+import { withRequestTimeout } from '../utils/request-timeout';
+
 export interface Clip {id?:string; title:string; artist?:string; song?:string; year?:number; source?:string; bumper?:boolean}
 const view = Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
 export interface RoomState {
@@ -39,16 +41,18 @@ export class PartyError extends Error {
   }
 }
 export async function request<T>(path: string, method = 'GET', body?: unknown, token?: string, keepalive=false): Promise<T> {
-  const response = await fetch('/api/party/' + path, {
-    method, keepalive,
-    cache: 'no-store',
-    headers: { 'X-Party-View':view, 'X-Party-Visibility': document.hidden ? 'hidden' : 'visible', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(25000),
+  return withRequestTimeout(25000, async signal => {
+    const response = await fetch('/api/party/' + path, {
+      method, keepalive,
+      cache: 'no-store',
+      headers: { 'X-Party-View':view, 'X-Party-Visibility': document.hidden ? 'hidden' : 'visible', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new PartyError(response.status, detail.error || 'Request failed. Please try again.');
+    }
+    return response.json();
   });
-  if (!response.ok) {
-    const detail = await response.json().catch(() => ({}));
-    throw new PartyError(response.status, detail.error || 'Request failed. Please try again.');
-  }
-  return response.json();
 }

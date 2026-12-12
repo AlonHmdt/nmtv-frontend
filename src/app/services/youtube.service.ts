@@ -1,3 +1,4 @@
+import { withRequestTimeout } from '../utils/request-timeout';
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -44,17 +45,10 @@ export class YoutubeService {
 
   async checkBackendReady(): Promise<boolean | { ready: boolean; cacheSize: number; bumpersLoaded: boolean; bumpersCount: number }> {
     try {
-      const response = await fetch(`${this.backendUrl}/ready`, {
-        method: 'GET',
-        signal: AbortSignal.timeout(5000) // 5 second timeout
+      return await withRequestTimeout(5000, async signal => {
+        const response = await fetch(`${this.backendUrl}/ready`, { signal });
+        return response.ok ? response.json() : false;
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        // Return full data object for progress tracking
-        return data;
-      }
-      return false;
     } catch (error) {
       return false;
     }

@@ -53,6 +53,7 @@
     width: 95vw;
     border-width: 4px;
     padding: 12px 12px 50px;
+    max-height: 92vh;
     max-height: 92dvh;
   }
 }
@@ -677,10 +678,7 @@
 }
 
 // Keyboard Navigation Focus Styles
-button:focus-visible,
-.retro-button:focus-visible,
-.retro-small-button:focus-visible,
-.retro-round-button:focus-visible {
+button:focus-visible {
   outline: 2px solid rgba(255, 255, 255, 0.4);
   outline-offset: 2px;
 }

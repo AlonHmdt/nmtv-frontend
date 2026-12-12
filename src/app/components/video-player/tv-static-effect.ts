@@ -1,12 +1,8 @@
 export type EffectMode = 'oldTV' | 'channelSwitch';
 
 export interface OldTVEffectOptions {
-  /**
-   * Lighter VCR mode for the Android TV app: fewer frames per second, pre-generated
-   * lower-resolution snow and fewer tracking specks, so it doesn't stall video playback.
-   * Only the VCR ('oldTV') mode is affected; the channel-switch static stays the same.
-   */
-  lightVcr?: boolean;
+  /** Applies to both the TV app and built-in TV browsers. */
+  tvMode?: boolean;
 }
 
 function getRandomInt(min: number, max: number): number {
@@ -15,11 +11,8 @@ function getRandomInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-/** How many snow frames the light VCR mode generates up front and then cycles. */
-export const NOISE_FRAME_COUNT = 6;
-
-const FULL = { fps: 30, snowScale: 2, specks: 70, maxTail: 50 };
-const LIGHT = { fps: 20, snowScale: 4, specks: 35, maxTail: 25 };
+const FULL = { fps: 30, specks: 70, maxTail: 50 };
+const TV_VCR = { fps: 20, specks: 35, maxTail: 25 };
 
 export class OldTVEffect {
   private canvas: HTMLCanvasElement;
@@ -27,16 +20,17 @@ export class OldTVEffect {
   private animationId: number | null = null;
   private isActive = false;
   private mode: EffectMode = 'oldTV';
-  private readonly lightVcr: boolean;
+  private readonly tvMode: boolean;
 
-  // Snow drawn fresh every frame (full version) at half resolution
+  // One reusable buffer per size. Switching channels always generates fresh snow.
   private snowCanvas: HTMLCanvasElement;
   private snowCtx: CanvasRenderingContext2D;
+  private snowData?: ImageData;
+  private snowPixels?: Uint32Array;
 
-  // Light VCR snow: a few noise frames generated once per size, then cycled.
-  // Fresh noise every frame (≈500k random pixels + a 2MB buffer) stalled the Android TV app.
-  private noiseFrames: HTMLCanvasElement[] = [];
-  private lastNoiseFrame = -1;
+  // Continuous TV VCR uses random windows into one larger noise texture.
+  private vcrNoise?: HTMLCanvasElement;
+  private lastCrop = -1;
 
   // Cached static layers (rebuilt only on resize)
   private scanlinesCache: HTMLCanvasElement | null = null;
@@ -49,7 +43,7 @@ export class OldTVEffect {
     maxy: 0
   };
 
-  private lastFrameTime = 0;
+  private nextFrameTime = 0;
 
   private readonly onResize = () => this.resize();
 
@@ -57,7 +51,7 @@ export class OldTVEffect {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
     this.mode = mode;
-    this.lightVcr = !!options.lightVcr;
+    this.tvMode = !!options.tvMode;
 
     this.snowCanvas = document.createElement('canvas');
     this.snowCtx = this.snowCanvas.getContext('2d')!;
@@ -67,53 +61,63 @@ export class OldTVEffect {
   }
 
   private resize(): void {
-    this.canvas.width = window.innerWidth;
-    this.canvas.height = window.innerHeight;
-    this.vcrConfig.maxy = this.canvas.height;
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    // Only the effect is scaled. The iframe and overlays keep the native viewport.
+    const scale = this.tvMode ? Math.min(1, 1920 / w, 1080 / h) : 1;
+    const width = Math.max(1, Math.floor(w * scale));
+    const height = Math.max(1, Math.floor(h * scale));
+    if (this.vcrConfig.maxy && this.canvas.width === width && this.canvas.height === height) return;
 
-    // Full-version snow canvas runs at half resolution
-    this.snowCanvas.width = Math.floor(this.canvas.width / FULL.snowScale);
-    this.snowCanvas.height = Math.floor(this.canvas.height / FULL.snowScale);
-
-    // Invalidate cached layers so they're rebuilt at the new size
-    this.noiseFrames = [];
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.vcrConfig.maxy = height;
+    const divisor = this.tvMode ? 4 : 2;
+    this.snowCanvas.width = Math.max(1, Math.floor(width / divisor));
+    this.snowCanvas.height = Math.max(1, Math.floor(height / divisor));
+    this.snowData = undefined;
+    this.snowPixels = undefined;
+    this.vcrNoise = undefined;
+    this.lastCrop = -1;
     this.scanlinesCache = null;
     this.vignetteCache = null;
   }
 
   setMode(mode: EffectMode): void {
+    if (this.mode !== mode) this.nextFrameTime = 0;
     this.mode = mode;
   }
 
-  /** The light settings apply only to VCR mode in the Android TV app. */
   private get settings() {
-    return this.lightVcr && this.mode === 'oldTV' ? LIGHT : FULL;
+    return this.tvMode && this.mode === 'oldTV' ? TV_VCR : FULL;
   }
 
   start(): void {
     if (this.isActive) return;
     this.isActive = true;
-    this.lastFrameTime = 0;
-    this.animationId = requestAnimationFrame((t) => this.animate(t));
+    this.nextFrameTime = 0;
+    this.animationId = requestAnimationFrame(this.animate);
   }
 
   stop(): void {
     this.isActive = false;
-    if (this.animationId) {
+    if (this.animationId !== null) {
       cancelAnimationFrame(this.animationId);
       this.animationId = null;
     }
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  private animate(timestamp: number): void {
+  private readonly animate = (timestamp: number): void => {
     if (!this.isActive) return;
-
-    if (timestamp - this.lastFrameTime < 1000 / this.settings.fps) {
-      this.animationId = requestAnimationFrame((t) => this.animate(t));
-      return;
+    this.animationId = requestAnimationFrame(this.animate);
+    // Carry fractional frame times forward so 60 Hz rounding doesn't drop us to 20 fps.
+    if (timestamp + 0.5 < this.nextFrameTime) return;
+    const interval = 1000 / this.settings.fps;
+    if (!this.nextFrameTime || timestamp - this.nextFrameTime >= interval) {
+      this.nextFrameTime = timestamp;
     }
-    this.lastFrameTime = timestamp;
+    this.nextFrameTime += interval;
 
     const { width, height } = this.canvas;
 
@@ -133,65 +137,54 @@ export class OldTVEffect {
     if (this.mode === 'channelSwitch') {
       this.drawVignette(width, height);
     }
+  };
 
-    this.animationId = requestAnimationFrame((t) => this.animate(t));
-  }
-
-  // Build the light VCR snow frames once for the current size
-  private buildNoiseFrames(width: number, height: number): void {
-    const w = Math.max(1, Math.floor(width / LIGHT.snowScale));
-    const h = Math.max(1, Math.floor(height / LIGHT.snowScale));
-    this.noiseFrames = [];
-
-    for (let f = 0; f < NOISE_FRAME_COUNT; f++) {
-      const frame = document.createElement('canvas');
-      frame.width = w;
-      frame.height = h;
-      const frameCtx = frame.getContext('2d')!;
-      const imageData = frameCtx.createImageData(w, h);
-      const pixels = new Uint32Array(imageData.data.buffer);
-      for (let i = 0; i < pixels.length; i++) {
-        pixels[i] = ((255 * Math.random()) | 0) << 24;
-      }
-      frameCtx.putImageData(imageData, 0, 0);
-      this.noiseFrames.push(frame);
-    }
-  }
-
-  // CRT noise (snow)
   private drawSnow(width: number, height: number): void {
-    const source = this.settings === LIGHT ? this.nextNoiseFrame(width, height) : this.freshSnow();
-
     this.ctx.save();
     this.ctx.globalAlpha = this.mode === 'channelSwitch' ? 0.6 : 0.2;
     this.ctx.imageSmoothingEnabled = false;
-    this.ctx.drawImage(source, 0, 0, width, height);
+
+    if (this.settings === TV_VCR) {
+      this.drawVcrNoise(width, height);
+    } else {
+      if (!this.snowData || !this.snowPixels) {
+        this.snowData = this.snowCtx.createImageData(this.snowCanvas.width, this.snowCanvas.height);
+        this.snowPixels = new Uint32Array(this.snowData.data.buffer);
+      }
+      this.fillNoise(this.snowPixels);
+      this.snowCtx.putImageData(this.snowData, 0, 0);
+      this.ctx.drawImage(this.snowCanvas, 0, 0, width, height);
+    }
     this.ctx.restore();
   }
 
-  // Full version: brand-new noise every frame
-  private freshSnow(): HTMLCanvasElement {
-    const w = this.snowCanvas.width;
-    const h = this.snowCanvas.height;
-    const imageData = this.snowCtx.createImageData(w, h);
-    const b = new Uint32Array(imageData.data.buffer);
-
-    for (let i = 0; i < b.length; i++) {
-      b[i] = ((255 * Math.random()) | 0) << 24;
+  private fillNoise(pixels: Uint32Array): void {
+    for (let i = 0; i < pixels.length; i++) {
+      pixels[i] = ((255 * Math.random()) | 0) << 24;
     }
-    this.snowCtx.putImageData(imageData, 0, 0);
-    return this.snowCanvas;
   }
 
-  // Light version: a random pre-built frame, never the same one twice in a row
-  private nextNoiseFrame(width: number, height: number): HTMLCanvasElement {
-    if (this.noiseFrames.length === 0) {
-      this.buildNoiseFrames(width, height);
+  // 65 x 65 possible crops instead of cycling through a short sequence of frames.
+  private drawVcrNoise(width: number, height: number): void {
+    const w = this.snowCanvas.width;
+    const h = this.snowCanvas.height;
+    const margin = 64;
+    if (!this.vcrNoise) {
+      const texture = document.createElement('canvas');
+      texture.width = w + margin;
+      texture.height = h + margin;
+      const ctx = texture.getContext('2d')!;
+      const data = ctx.createImageData(texture.width, texture.height);
+      this.fillNoise(new Uint32Array(data.data.buffer));
+      ctx.putImageData(data, 0, 0);
+      this.vcrNoise = texture;
     }
-    let index = Math.floor(Math.random() * (this.noiseFrames.length - 1));
-    if (index >= this.lastNoiseFrame) index++;
-    this.lastNoiseFrame = index;
-    return this.noiseFrames[index];
+
+    const stride = margin + 1;
+    let crop = getRandomInt(0, stride * stride - 1);
+    if (crop === this.lastCrop) crop = (crop + 1) % (stride * stride);
+    this.lastCrop = crop;
+    this.ctx.drawImage(this.vcrNoise, crop % stride, Math.floor(crop / stride), w, h, 0, 0, width, height);
   }
 
   // VCR tracking noise

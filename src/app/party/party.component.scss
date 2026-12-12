@@ -18,7 +18,7 @@ $option-b: #a6bdf1;
 [hidden] {display:none!important}
 .party button:focus-visible,.party a:focus-visible,.party input:focus-visible {outline:3px solid #ffd166;outline-offset:3px}
 .party button:disabled {opacity:.5;cursor:default}
-.lobby-stage,.guest-stage {min-height:100dvh;box-sizing:border-box;display:grid;align-items:center;justify-items:center;padding:3rem 1rem}
+.lobby-stage,.guest-stage {min-height:100vh;min-height:100dvh;box-sizing:border-box;display:grid;align-items:center;justify-items:center;padding:3rem 1rem}
 .lobby-stage {position:relative;z-index:2;pointer-events:none}
 .lobby-card,.guest-remote,.dialog {box-sizing:border-box;border:3px solid #161616;border-radius:22px;box-shadow:inset 0 2px 2px #ffffff25,0 8px 28px #0009;padding:clamp(16px,3vh,28px);display:grid;gap:.8rem}
 .lobby-card {pointer-events:auto;place-items:center;width:min(88vw,345px)}
@@ -136,7 +136,7 @@ $option-b: #a6bdf1;
 .song-credits a {display:inline-block;color:inherit;padding:8px 0}
 .song-credits dl {display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:4px 0 0}
 .song-credits dd {margin:0}
-.song-lyrics iframe {display:block;width:100%;height:clamp(180px,34dvh,320px);border:0;background:#fff}
+.song-lyrics iframe {display:block;width:100%;height:clamp(180px,34vh,320px);height:clamp(180px,34dvh,320px);border:0;background:#fff}
 .song-lyrics a {display:inline-block;padding:12px 2px;color:#eedb8a;font-size:12px}
 .guest-remote input {width:100%;box-sizing:border-box;font:700 1.4rem monospace;letter-spacing:.15em;padding:12px;color:#172213;background:#c2ceb0;border-radius:6px}
 .party-status {display:grid;justify-items:start;gap:3px}
@@ -205,7 +205,7 @@ $option-b: #a6bdf1;
   .host .notice {bottom:max(5%, calc(60px + env(safe-area-inset-bottom, 0px)))}
 }
 .backdrop {position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:12px;z-index:1005}
-.dialog {width:min(90vw,24rem);max-height:94dvh;overflow:auto;text-align:center}
+.dialog {width:min(90vw,24rem);max-height:94vh;max-height:94dvh;overflow:auto;text-align:center}
 .dialog p {margin:0}.dialog img,.dialog .room-code {justify-self:center}.dialog a {color:#edd999;overflow-wrap:anywhere;font-size:13px}
 @media(max-width:650px) and (orientation:portrait) { .lobby-stage {padding:135px 12px 65px}.guest-stage {align-content:start} }
 

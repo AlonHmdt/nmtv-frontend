@@ -137,12 +137,24 @@ export class PartyComponent implements OnInit, OnDestroy {
   @ViewChild('snow',{static:true}) canvas!:ElementRef<HTMLCanvasElement>;
   private session?: Session;
   async tune() {
-    if (this.busy()) return;
+    if (this.busy() || this.tuning()) return;
     this.tuning.set(true);
-    this.snow = new OldTVEffect(this.canvas.nativeElement,'channelSwitch');
-    this.snow.start(); this.helpers.playStaticSound();
-    await Promise.all([this.enter(),new Promise(r=>setTimeout(r,800))]);
-    this.snow?.destroy(); this.snow=undefined; this.tuning.set(false);
+    this.snow = new OldTVEffect(this.canvas.nativeElement, 'channelSwitch', { tvMode: this.helpers.isTV() });
+    this.snow.start();
+    this.helpers.playStaticSound();
+    try {
+      await Promise.all([this.enter(), new Promise(r => setTimeout(r, 800))]);
+    } finally {
+      this.stopTuning();
+    }
+  }
+
+  private stopTuning() {
+    if (!this.snow) return;
+    this.snow.destroy();
+    this.snow = undefined;
+    this.helpers.stopStaticSound();
+    this.tuning.set(false);
   }
   control(action:string) {
     if(action==='Invite friends') void this.showInvite();
@@ -165,10 +177,10 @@ export class PartyComponent implements OnInit, OnDestroy {
 
   constructor() {
     effect(onCleanup => {
-      if (!this.vcrActive()) return;
+      if (this.tuning() || !this.vcrActive()) return;
       const canvas = this.vcrCanvas()?.nativeElement;
       if (!canvas) return;
-      const vcr = new OldTVEffect(canvas, 'oldTV', { lightVcr: this.isAndroidTv });
+      const vcr = new OldTVEffect(canvas, 'oldTV', { tvMode: this.helpers.isTV() });
       vcr.start();
       onCleanup(() => vcr.destroy());
     });
@@ -650,7 +662,8 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
   ngOnDestroy() {
     this.guestLeft();
-    this.snow?.destroy(); this.remote.setMenuOpen(false);
+    this.stopTuning();
+    this.remote.setMenuOpen(false);
     this.active = false;
     clearInterval(this.timer);
     clearTimeout(this.countdownTimer);

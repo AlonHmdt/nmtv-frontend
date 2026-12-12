@@ -76,7 +76,8 @@ export class PartyPlayer {
     if (key !== this.key) return;
     this.player?.destroy();
     const slot = document.createElement('div');
-    container.replaceChildren(slot);
+    container.textContent = '';
+    container.appendChild(slot);
     this.player = new yt.Player(slot, {
       host: 'https://www.youtube-nocookie.com',
       videoId: id,

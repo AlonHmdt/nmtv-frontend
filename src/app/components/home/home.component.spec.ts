@@ -1,6 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Channel } from '../../models/video.model';
+import { HelpersService } from '../../services/helpers.service';
 import { QueueService } from '../../services/queue.service';
 import { ShareLinkService } from '../../services/share-link.service';
 import { YoutubeService } from '../../services/youtube.service';
@@ -30,6 +31,7 @@ describe('HomeComponent - landing on a link', () => {
       imports: [HomeComponent],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: HelpersService, useValue: { playStaticSound: jasmine.createSpy('playStaticSound') } },
         {
           provide: QueueService,
           useValue: { initializeQueue, getLastSelectedChannel: () => Channel.DECADE_1990S }
@@ -77,6 +79,17 @@ describe('HomeComponent - landing on a link', () => {
     await createComponent().ngOnInit();
 
     expect(initializeQueue).toHaveBeenCalledOnceWith(Channel.DECADE_1990S, 'hTWKbfoikeg');
+  });
+
+  it('starts one sound per power cycle, even if the remote repeats Enter', () => {
+    const component = createComponent();
+    const helpers = TestBed.inject(HelpersService);
+    component.onPowerOn();
+    component.onPowerOn();
+    expect(helpers.playStaticSound).toHaveBeenCalledTimes(1);
+    component.onPowerOff();
+    component.onPowerOn();
+    expect(helpers.playStaticSound).toHaveBeenCalledTimes(2);
   });
 
   it('marks the shared clip as opened when the TV is powered on', () => {

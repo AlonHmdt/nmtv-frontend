@@ -1,6 +1,5 @@
-<div class="crt-off-screen" [class.powering-on]="isAnimating()"
-  [class.animation-complete]="!isAnimating() && isPoweredOn()">
-  @if (!isAnimating()) {
+@if (!isPoweredOn()) {
+<div class="crt-off-screen">
   <div class="power-layout-wrapper">
     <!-- Shown when the visitor arrived through a shared clip link -->
     @if (sharedClipNotice(); as notice) {
@@ -163,9 +162,5 @@
 
     <span class="app-version">v{{ appVersion }}</span>
   </div>
-  }
-
-  @if (isAnimating()) {
-  <canvas #staticCanvas class="power-static-canvas"></canvas>
-  }
 </div>
+}

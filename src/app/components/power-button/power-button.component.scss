@@ -12,11 +12,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-
-  &.animation-complete {
-    display: none;
-    pointer-events: none;
-  }
 }
 
 // ============================================================================
@@ -578,18 +573,8 @@
 }
 
 // ============================================================================
-// ANIMATIONS & CANVAS
+// ANIMATIONS
 // ============================================================================
-
-.power-static-canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 10001;
-  background: #000;
-}
 
 @keyframes spin {
   from {

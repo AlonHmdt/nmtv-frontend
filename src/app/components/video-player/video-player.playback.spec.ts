@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Channel, VideoItem } from '../../models/video.model';
 import { CustomPlaylistService } from '../../services/custom-playlist.service';
 import { EasterEggService } from '../../services/easter-egg.service';
+import { HelpersService } from '../../services/helpers.service';
 import { QueueService } from '../../services/queue.service';
 import { VideoPlayerControlService } from '../../services/video-player-control.service';
 import { YoutubeService } from '../../services/youtube.service';
@@ -80,6 +81,21 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
   afterEach(() => {
     jasmine.clock().uninstall();
     component.ngOnDestroy();
+  });
+
+  it('keeps the two-second power-on static without playing a second sound', () => {
+    const sound = spyOn(TestBed.inject(HelpersService), 'playStaticSound');
+    component.staticCanvas = { nativeElement: document.createElement('canvas') };
+    component.ngAfterViewInit();
+    component.apiReady.set(true);
+    component.isVideoPlaying.set(true);
+    jasmine.clock().tick(1999);
+    TestBed.tick();
+    expect(component.showChannelSwitchStatic()).toBeTrue();
+    jasmine.clock().tick(1);
+    TestBed.tick();
+    expect(component.showChannelSwitchStatic()).toBeFalse();
+    expect(sound).not.toHaveBeenCalled();
   });
 
   describe('starting playback', () => {

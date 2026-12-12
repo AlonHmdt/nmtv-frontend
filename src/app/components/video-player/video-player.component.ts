@@ -69,7 +69,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   });
   oldTVEnabled = this.queueService.oldTVEnabled;
   showChannelSwitchStatic = signal(true); // Show static when switching channels (starts true for power-on)
-  minStaticTimePassed = signal(false); // Track if minimum static time (600ms) has passed
+  minStaticTimePassed = signal(false); // Minimum power-on / switch duration
   captionMask = signal(true); // Black strips over YouTube's title bar and bottom logo row while a new video starts
   showUnmuteMessage = signal(false); // Show "Tap to unmute" message on iOS
   showVintageChannelIndicator = signal(false); // Show vintage channel name in top right corner
@@ -128,7 +128,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     visibilityChange: this.handleVisibilityChange.bind(this)
   }
   // Minimum static on power-on and channel switch. The new video loads and starts playing muted behind it,
-  // so part of YouTube's caption time passes there. Also outlasts the power button's own 1.5s static.
+  // so part of YouTube's caption time passes there.
   private readonly CHANNEL_SWITCH_DELAY_MS = 2000;
   private readonly PLAYBACK_NUDGE_DELAYS_MS = [500, 1500, 3000, 6000]; // When to nudge a slow start
   private readonly CAPTION_MASK_MS = 5000; // How long the caption strips stay once the new video is on screen
@@ -362,36 +362,13 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    // Initialize Old TV effect after view is ready
-    if (this.staticCanvas) {
-      // Start with channelSwitch mode for power-on effect
-      // The Android TV app gets a lighter VCR mode so it doesn't stall video playback
-      this.oldTVEffect = new OldTVEffect(this.staticCanvas.nativeElement, 'channelSwitch', {
-        lightVcr: this.helpersService.isAndroidTV()
-      });
-
-      // Use setTimeout to ensure DOM is ready and effect runs properly
-      setTimeout(() => {
-        if (this.oldTVEffect && this.showChannelSwitchStatic()) {
-          this.oldTVEffect.start();
-        }
-
-        // Schedule minimum static time for power-on
-        this.setNamedTimeout('minStatic', () => {
-          this.minStaticTimePassed.set(true);
-        }, this.CHANNEL_SWITCH_DELAY_MS);
-
-        // Schedule max static time for power-on
-        this.setNamedTimeout('maxStatic', () => {
-          this.maxStaticTimePassed.set(true);
-        }, 5000);
-
-        // Play static sound effect for power-on only if not muted
-        if (!this.isUserMuted()) {
-          this.helpersService.playStaticSound();
-        }
-      }, 0);
-    }
+    if (!this.staticCanvas) return;
+    this.oldTVEffect = new OldTVEffect(this.staticCanvas.nativeElement, 'channelSwitch', {
+      tvMode: this.helpersService.isTV()
+    });
+    this.oldTVEffect.start();
+    this.setNamedTimeout('minStatic', () => this.minStaticTimePassed.set(true), this.CHANNEL_SWITCH_DELAY_MS);
+    this.setNamedTimeout('maxStatic', () => this.maxStaticTimePassed.set(true), 5000);
   }
 
   ngOnDestroy(): void {

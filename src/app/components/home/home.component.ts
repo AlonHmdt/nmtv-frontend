@@ -1,3 +1,4 @@
+import { HelpersService } from '../../services/helpers.service';
 import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { VideoPlayerComponent } from '../video-player/video-player.component';
 import { ChannelSelectorComponent } from '../channel-selector/channel-selector.component';
@@ -43,6 +44,7 @@ type ReadyData = boolean | BackendReadyResponse;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HomeComponent implements OnInit {
+  private helpersService = inject(HelpersService);
   private queueService = inject(QueueService);
   private youtubeService = inject(YoutubeService);
   private shareLinkService = inject(ShareLinkService);
@@ -112,6 +114,9 @@ export class HomeComponent implements OnInit {
   }
 
   onPowerOn(): void {
+    if (this.isPoweredOn()) return;
+    // Start the sound in the user gesture. The player owns the canvas and stops the sound.
+    this.helpersService.playStaticSound();
     this.isPoweredOn.set(true);
     this.shareLinkService.markSharedClipOpened();
     // Power button click provides the user interaction needed for iOS autoplay

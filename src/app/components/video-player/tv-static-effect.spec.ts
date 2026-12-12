@@ -1,10 +1,5 @@
-import { NOISE_FRAME_COUNT, OldTVEffect } from './tv-static-effect';
+import { OldTVEffect } from './tv-static-effect';
 
-/**
- * Covers the VCR / channel-switch static: the full version everywhere, and the
- * light VCR mode used only by the Android TV app so it doesn't stall playback.
- * Frames are driven by calling the effect's frame handler directly with timestamps.
- */
 describe('OldTVEffect', () => {
   let canvas: HTMLCanvasElement;
   let effect: any;
@@ -17,8 +12,8 @@ describe('OldTVEffect', () => {
     }
   }
 
-  function make(mode: 'oldTV' | 'channelSwitch', lightVcr = false): any {
-    const fx: any = new OldTVEffect(document.createElement('canvas'), mode, { lightVcr });
+  function make(mode: 'oldTV' | 'channelSwitch', tvMode = false): any {
+    const fx: any = new OldTVEffect(document.createElement('canvas'), mode, { tvMode });
     fx.start();
     return fx;
   }
@@ -34,21 +29,57 @@ describe('OldTVEffect', () => {
     effect?.destroy();
   });
 
-  describe('full version (web, phones, smart-TV browsers, and channel switches everywhere)', () => {
-    it('draws brand-new snow on every frame in VCR mode', () => {
-      effect = new OldTVEffect(canvas, 'oldTV');
-      effect.start();
-      frames(100, 200, 300);
-
-      expect(createImageData).toHaveBeenCalledTimes(3);
+  for (const tvMode of [false, true]) {
+    it(`refreshes every channel-switch frame in one buffer (tvMode=${tvMode})`, () => {
+      effect = make('channelSwitch', tvMode);
+      expect(effect.snowCanvas.width).toBe(Math.floor(effect.canvas.width / (tvMode ? 4 : 2)));
+      const random = spyOn(Math, 'random').and.returnValue(0.1);
+      // Keep the per-pixel spy small on large displays.
+      effect.snowCanvas.width = 8;
+      effect.snowCanvas.height = 8;
+      frames(100);
+      const pixels = effect.snowPixels;
+      const first = pixels[0];
+      random.and.returnValue(0.9);
+      frames(200);
+      expect(effect.snowPixels).toBe(pixels);
+      expect(pixels[0]).not.toBe(first);
+      expect(createImageData).toHaveBeenCalledTimes(1);
     });
+  }
 
-    it('draws brand-new snow on every frame of a channel switch, even in the Android TV app', () => {
-      effect = new OldTVEffect(canvas, 'channelSwitch', { lightVcr: true });
-      effect.start();
+  it('draws 30 fresh frames per second even with rounded 60 Hz timestamps', () => {
+    effect = make('channelSwitch', true);
+    const paint = spyOn(effect, 'drawSnow');
+    for (let i = 0; i < 60; i++) frames(Math.round(i * 1000 / 60));
+    expect(paint).toHaveBeenCalledTimes(30);
+  });
+
+  it('caps 4K TV effects at 1080p and rebuilds buffers only when the size changes', () => {
+    const width = spyOnProperty(window, 'innerWidth').and.returnValue(3840);
+    const height = spyOnProperty(window, 'innerHeight').and.returnValue(2160);
+    effect = make('channelSwitch', true);
+    frames(100);
+    expect([effect.canvas.width, effect.canvas.height]).toEqual([1920, 1080]);
+    expect(createImageData).toHaveBeenCalledWith(480, 270);
+    window.dispatchEvent(new Event('resize'));
+    frames(200);
+    expect(createImageData).toHaveBeenCalledTimes(1);
+    width.and.returnValue(1280);
+    height.and.returnValue(720);
+    window.dispatchEvent(new Event('resize'));
+    frames(300);
+    expect(createImageData).toHaveBeenCalledWith(320, 180);
+    expect(createImageData).toHaveBeenCalledTimes(2);
+  });
+
+  describe('full version (desktop and mobile)', () => {
+    it('keeps fresh VCR snow and reuses the pixel buffer', () => {
+      effect = make('oldTV');
+      const paint = spyOn(effect.snowCtx, 'putImageData').and.callThrough();
       frames(100, 200, 300);
-
-      expect(createImageData).toHaveBeenCalledTimes(3);
+      expect(createImageData).toHaveBeenCalledTimes(1);
+      expect(paint).toHaveBeenCalledTimes(3);
     });
 
     it('draws at most 30 frames a second', () => {
@@ -68,43 +99,36 @@ describe('OldTVEffect', () => {
     });
   });
 
-  describe('light VCR mode (Android TV app)', () => {
+  describe('light VCR mode (TV browsers and Android TV)', () => {
     beforeEach(() => {
-      effect = new OldTVEffect(canvas, 'oldTV', { lightVcr: true });
+      effect = new OldTVEffect(canvas, 'oldTV', { tvMode: true });
       effect.start();
     });
 
-    it('generates its noise frames once, not on every frame', () => {
+    it('varies the source coordinates without regenerating the texture', () => {
+      const draw = spyOn(effect.ctx, 'drawImage').and.callThrough();
       frames(100, 200, 300, 400, 500, 600, 700, 800);
-
-      expect(createImageData).toHaveBeenCalledTimes(NOISE_FRAME_COUNT);
-    });
-
-    it('never shows the same noise frame twice in a row', () => {
-      const drawn: HTMLCanvasElement[] = [];
-      spyOn(effect.ctx, 'drawImage').and.callFake((img: HTMLCanvasElement) => drawn.push(img));
-
-      for (let t = 100; t <= 3000; t += 100) frames(t);
-
-      const noise = drawn.filter(img => effect.noiseFrames.includes(img));
-      expect(noise.length).toBe(30);
-      for (let i = 1; i < noise.length; i++) {
-        expect(noise[i]).not.toBe(noise[i - 1]);
+      const crops = draw.calls.allArgs().filter(args => args[0] === effect.vcrNoise);
+      expect(crops.length).toBe(8);
+      expect(createImageData).toHaveBeenCalledTimes(1);
+      for (let i = 1; i < crops.length; i++) {
+        expect(crops[i].slice(1, 3)).not.toEqual(crops[i - 1].slice(1, 3));
       }
+      expect(crops[0].slice(3, 5)).toEqual([
+        Math.floor(effect.canvas.width / 4), Math.floor(effect.canvas.height / 4)
+      ]);
     });
 
-    it('rebuilds the noise frames after a resize', () => {
+    it('switches between fresh static and the same VCR texture', () => {
       frames(100);
-      window.dispatchEvent(new Event('resize'));
-      frames(200);
-
-      expect(createImageData).toHaveBeenCalledTimes(NOISE_FRAME_COUNT * 2);
-    });
-
-    it('draws its snow at a quarter of the screen resolution', () => {
-      frames(100);
-
-      expect(effect.noiseFrames[0].width).toBe(Math.floor(window.innerWidth / 4));
+      const texture = effect.vcrNoise;
+      effect.setMode('channelSwitch');
+      frames(200, 300);
+      expect(effect.snowData).toBeDefined();
+      effect.setMode('oldTV');
+      frames(400);
+      expect(effect.vcrNoise).toBe(texture);
+      expect(createImageData).toHaveBeenCalledTimes(2);
     });
 
     it('draws at most 20 frames a second', () => {

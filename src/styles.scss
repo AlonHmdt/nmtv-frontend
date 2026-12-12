@@ -212,10 +212,31 @@ button,
 }
 
 /* ==========================================================================
-   ANDROID TV PERFORMANCE OVERRIDES
+   TV APP AND SMART TV BROWSERS
    ========================================================================== */
 
 body.android-tv-mode {
+  /* Keep the remote responsive without permanent compositor hints or pulsing LEDs. */
+  .side-menu, .menu-overlay {
+    will-change: auto;
+  }
+
+  .power-indicator, .green-dot {
+    animation: none !important;
+  }
+
+  .channel-item .channel-icon, .power-off-button i, .power-button i {
+    filter: none !important;
+  }
+
+  /* Older TV engines ignore :focus-visible. Keep D-pad focus visible there too. */
+  @supports not selector(:focus-visible) {
+    button:focus, a:focus, input:focus, [tabindex]:focus {
+      outline: 2px solid #ffd166;
+      outline-offset: 2px;
+    }
+  }
+
   /* Disable expensive backdrop filters globally */
   * {
     backdrop-filter: none !important;
