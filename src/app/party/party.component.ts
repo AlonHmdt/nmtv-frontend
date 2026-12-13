@@ -12,6 +12,7 @@ import { environment } from '../../environments/environment';
 import { toShareableChannel } from '../utils/share-link.utils';
 import {
   Component,
+  afterRenderEffect,
   computed,
   effect,
   viewChild,
@@ -46,7 +47,7 @@ type ExitAction = Extract<RemoteAction, 'partyEnd' | 'powerOff' | 'watch'>;
   standalone: true, imports:[RemotePress, ExpandLyrics, GuestExitComponent, PlaybackOverlayComponent, PlaybackNoticeComponent, RotatePhone, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
-  styleUrls: ['../../styles/_broadcast-brand.scss', './party.component.scss'],
+  styleUrls: ['../../styles/_broadcast-brand.scss', './party.component.scss', './party-banners.scss'],
 })
 export class PartyComponent implements OnInit, OnDestroy {
   drawLabel(counts: number[]): string {
@@ -222,7 +223,55 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.sendEvent(action, play, remaining);
   });
 
+  private readonly banner = viewChild<ElementRef<HTMLElement>>('banner');
+  private readonly joinBadge = viewChild<ElementRef<HTMLElement>>('joinBadge');
+  private readonly ballotRound = computed(() => this.state()?.round);
+
+  private layoutBanner(banner: HTMLElement, badge?: HTMLElement) {
+    // Measure at the shared broadcast baseline, independent of the slide animation.
+    banner.style.removeProperty('bottom');
+    if (badge) {
+      const gap = 10;
+      const qr = badge.getBoundingClientRect();
+      const right = banner.getBoundingClientRect().right;
+      const baseline = parseFloat(getComputedStyle(banner).bottom);
+      const clearance = document.documentElement.clientHeight - qr.top + gap;
+      if (right + gap > qr.left && baseline < clearance) {
+        banner.style.bottom = Math.ceil(clearance) + 'px';
+      }
+    }
+
+    banner.style.removeProperty('--ballot-font');
+    if (!banner.classList.contains('tv-ballot') || !matchMedia('(orientation: landscape)').matches) return;
+    const titles = Array.from(banner.querySelectorAll<HTMLElement>('.ballot-option span'));
+    if (!titles.length) return;
+    // Keep the two options at the same size. Reserve ellipsis for exceptionally long titles.
+    let size = parseFloat(getComputedStyle(titles[0]).fontSize);
+    const ratio = Math.min(...titles.map(title => title.clientWidth / title.scrollWidth));
+    if (ratio < 1) {
+      size = Math.max(10, Math.floor(size * ratio * 2) / 2);
+      banner.style.setProperty('--ballot-font', size + 'px');
+    }
+  }
+
   constructor() {
+    if (this.host) {
+      afterRenderEffect(onCleanup => {
+        const banner = this.banner()?.nativeElement;
+        if (!banner) return;
+        const badge = this.joinBadge()?.nativeElement;
+        this.ballotRound(); // Shuffle can replace both titles without replacing the banner.
+        const layout = () => this.layoutBanner(banner, badge);
+        layout();
+        window.addEventListener('resize', layout);
+        const observer = new ResizeObserver(layout);
+        if (badge) observer.observe(badge);
+        onCleanup(() => {
+          window.removeEventListener('resize', layout);
+          observer.disconnect();
+        });
+      });
+    }
     if (this.host && this.phone.enabled) {
       this.phone.commands.pipe(takeUntilDestroyed()).subscribe(({action, value}) => this.handleCommand(action, value));
       effect(() => {

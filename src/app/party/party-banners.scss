@@ -1,0 +1,33 @@
+@media (orientation: landscape) {
+  .tv-ballot .ballot-option {
+    grid-template-columns: 38px minmax(0, 1fr);
+    span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: var(--ballot-font, inherit);
+      letter-spacing: .05em;
+    }
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .tv-ballot.overlay {
+    padding: 9px 12px 5px;
+    .ballot-option {
+      grid-template-columns: 26px minmax(0, 1fr);
+      gap: 8px;
+      padding: 5px 0;
+      b {font-size: 18px}
+      span {letter-spacing: normal}
+    }
+  }
+  .overlay.playing-next {
+    padding: 10px 16px;
+    .label,.artist {margin-bottom: 3px}
+    .artist {font-size: 13px}
+    .song,.title {font-size: 16px}
+    .winner {gap: 2px}
+    .winner-votes {font-size: 12px}
+    .other-choice {font-size: 10px; margin-top: 5px; padding-top: 4px}
+  }
+}

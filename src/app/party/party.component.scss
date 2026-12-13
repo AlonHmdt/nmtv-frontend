@@ -26,7 +26,7 @@ $option-b: #a6bdf1;
 .lobby-card h1,.dialog h2 {font:bold clamp(18px,2.7vh,24px) 'Roboto Mono',monospace}
 .lobby-qr,.dialog-qr {width:min(48vw,29vh,190px);height:auto;border-radius:4px;image-rendering:pixelated}
 .host {
-  --party-join-qr-size: 90px;
+  --party-join-qr-size: 80px;
 }
 .party-join {
   position: fixed;
@@ -63,13 +63,14 @@ $option-b: #a6bdf1;
 
 @media (max-width: 1024px) {
   .host {
-    --party-join-qr-size: 72px;
-
-    .overlay {
-      bottom: max(10%, calc(var(--party-join-qr-size) + 40px + env(safe-area-inset-bottom, 0px)));
+    --party-join-qr-size: 66px;
+    .party-join figcaption {
+      font-size: 9px;
+      padding: 4px;
     }
   }
 }
+
 .guest-counter,.room-code,.ballot-head,.handset-head {display:flex;align-items:center;gap:.6rem}
 .room-code,.ballot-head span,.handset-head h1 {font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 .room-code strong {font-size:16px;letter-spacing:.15em}
@@ -143,7 +144,7 @@ $option-b: #a6bdf1;
 .vote-clock {font-variant-numeric:tabular-nums}
 .vote-clock strong {font-weight:inherit;color:#ffdc72}
 .tv-ballot {
-  width: min(88vw, 750px);
+  width: min(88vw, 738px);
   padding: 16px 26px 10px;
   pointer-events: none;
   display: grid;
