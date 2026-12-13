@@ -83,6 +83,24 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
     component.ngOnDestroy();
   });
 
+  it('starts immediately then coalesces fast switches with two seconds of static from the last key', () => {
+    const sound = spyOn(TestBed.inject(HelpersService), 'playStaticSound');
+    const load = component.queueService.switchChannel = jasmine.createSpy().and.resolveTo();
+    spyOn(performance, 'now').and.returnValues(1000, 1100);
+    component.showChannelSwitchStatic.set(false);
+    component.initiateChannelSwitch();
+    component.scheduleChannelLoad(Channel.DECADE_1990S);
+    jasmine.clock().tick(100);
+    component.initiateChannelSwitch();
+    component.scheduleChannelLoad(Channel.ROCK);
+    expect(load.calls.allArgs()).toEqual([[Channel.DECADE_1990S, 0], [Channel.ROCK, 200]]);
+    expect(sound).toHaveBeenCalledTimes(1);
+    jasmine.clock().tick(1999);
+    expect(component.minStaticTimePassed()).toBeFalse();
+    jasmine.clock().tick(1);
+    expect(component.minStaticTimePassed()).toBeTrue();
+  });
+
   it('keeps the two-second power-on static without playing a second sound', () => {
     const sound = spyOn(TestBed.inject(HelpersService), 'playStaticSound');
     component.staticCanvas = { nativeElement: document.createElement('canvas') };

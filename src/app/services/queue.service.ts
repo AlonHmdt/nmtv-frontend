@@ -1,4 +1,4 @@
-import { finalize, timeout } from 'rxjs';
+import { finalize, firstValueFrom, Subject, takeUntil, timeout, timer } from 'rxjs';
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { VideoItem, Channel, VideoBlock } from '../models/video.model';
 import { YoutubeService } from './youtube.service';
@@ -25,10 +25,20 @@ interface SavedChannelState {
 })
 export class QueueService {
   private pendingBlocks = 0;
+  private readonly cancelBlocks = new Subject<void>();
+  private generation = 0;
+  private tuning = false;
+
+  private beginSelection(): number {
+    this.cancelBlocks.next();
+    this.tuning = false;
+    return ++this.generation;
+  }
+
 
   // A failed switch, exhausted queue or last unavailable clip can leave no current item.
   async refillIfEmpty(): Promise<void> {
-    if (!this.currentVideo() && !this.pendingBlocks) await this.addMoreVideos();
+    if (!this.currentVideo() && !this.pendingBlocks && !this.tuning) await this.addMoreVideos();
   }
 
   private youtubeService = inject(YoutubeService);
@@ -76,6 +86,7 @@ export class QueueService {
    * @param sharedVideoId - Optional clip from a shared link: it plays first, then the channel continues as usual
    */
   async initializeQueue(channel: Channel, sharedVideoId?: string): Promise<void> {
+    const selection = this.beginSelection();
     this.currentChannelSignal.set(channel);
     this.currentIndexSignal.set(0);
     this.queueSignal.set([]);
@@ -107,13 +118,12 @@ export class QueueService {
       // Fetch initial block (random playlist)
       await this.fetchAndAppendBlock(channel, customPlaylistIds);
 
-      if (sharedVideoId) {
+      if (selection === this.generation && sharedVideoId) {
         // Drop the shared clip if the block happens to contain it too
         this.queueSignal.update(queue => queue.filter((v, index) => index === 0 || v.id !== sharedVideoId));
       }
     } finally {
-      // Set initial playlist label
-      this.updatePlaylistLabel();
+      if (selection === this.generation) this.updatePlaylistLabel();
     }
   }
 
@@ -138,7 +148,8 @@ export class QueueService {
     }
   }
 
-  async switchChannel(channel: Channel): Promise<void> {
+  async switchChannel(channel: Channel, delayMs = 0): Promise<void> {
+    const selection = this.beginSelection();
     // Save the current channel to localStorage (except NOA and SPECIAL channels - easter eggs and events should not persist)
     if (channel !== Channel.NOA && channel !== Channel.SPECIAL) {
       localStorage.setItem('lastChannel', channel);
@@ -183,6 +194,18 @@ export class QueueService {
     // Reset playback position tracking
     this.currentPlaybackPosition.set(0);
     this.currentVideoDuration.set(0);
+
+    // Reflect each key immediately, but only restore or fetch the final selection in a burst.
+    if (delayMs > 0) {
+      this.tuning = true;
+      this.currentChannelSignal.set(channel);
+      this.currentIndexSignal.set(0);
+      this.queueSignal.set([]);
+      this.currentPlaylistLabelSignal.set('');
+      await firstValueFrom(timer(delayMs).pipe(takeUntil(this.cancelBlocks)), { defaultValue: null });
+      if (selection !== this.generation) return;
+      this.tuning = false;
+    }
 
     // Check if we have a saved queue for the target channel
     const rawSavedQueue = this.savedQueuesPerChannel.get(channel);
@@ -504,21 +527,21 @@ export class QueueService {
 
       this.pendingBlocks++;
       this.youtubeService.getNextVideos(channel, excludeVideoIds, excludePlaylistIds, customPlaylistIds, preferCustom)
-        .pipe(timeout(12000), finalize(() => this.pendingBlocks--))
+        .pipe(timeout(12000), takeUntil(this.cancelBlocks), finalize(() => this.pendingBlocks--))
         .subscribe({
           complete: () => resolve(),
           next: (block: VideoBlock) => {
-
-            // Track this playlist as used
-            if (block.playlistId) {
-              this.usedPlaylistIds.add(block.playlistId);
-            }
 
             // Verify that we exist on the same channel that requested this block
             // This prevents race conditions where rapid channel switching puts videos from
             // the previous channel into the new channel's queue
             if (channel !== this.currentChannelSignal()) {
               return;
+            }
+
+            // Track this playlist as used
+            if (block.playlistId) {
+              this.usedPlaylistIds.add(block.playlistId);
             }
 
             // Track whether this block was from a custom playlist

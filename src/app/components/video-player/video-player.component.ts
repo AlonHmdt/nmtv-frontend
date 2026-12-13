@@ -565,7 +565,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private calculateNextChannel(goUp: boolean): Channel {
     const availableChannels = this.availableChannels();
-    const currentChannel = this.currentChannel();
+    const currentChannel = this.videoPlayerControl.channelSwitchRequest()?.channel ?? this.currentChannel();
     const currentIndex = availableChannels.indexOf(currentChannel);
 
     const nextIndex = goUp
@@ -576,8 +576,8 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private initiateChannelSwitch(): void {
-    // Update position one final time before switching (for channel state persistence)
-    this.updatePlaybackPosition();
+    const alreadySwitching = this.showChannelSwitchStatic();
+    if (!alreadySwitching) this.updatePlaybackPosition();
     this.stopPositionUpdates();
 
     this.showChannelSwitchStatic.set(true);
@@ -596,8 +596,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
       this.player.mute();
     }
 
-    // Play static sound effect only if not muted
-    if (!this.isUserMuted()) {
+    if (!alreadySwitching && !this.isUserMuted()) {
       this.helpersService.playStaticSound();
     }
 
@@ -607,9 +606,13 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     }, 5000);
   }
 
+  private lastSwitchAt = -Infinity;
+
   private scheduleChannelLoad(nextChannel: Channel): void {
-    // Switch channel immediately to start loading the new video right away
-    void this.queueService.switchChannel(nextChannel).catch(() => this.monitorPlayback());
+    const now = performance.now();
+    const delayMs = now - this.lastSwitchAt < 250 ? 200 : 0;
+    this.lastSwitchAt = now;
+    void this.queueService.switchChannel(nextChannel, delayMs).catch(() => this.monitorPlayback());
 
     this.setNamedTimeout('minStatic', () => {
       this.minStaticTimePassed.set(true);
