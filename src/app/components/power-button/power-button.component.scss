@@ -9,6 +9,7 @@
   height: 100dvh;
   background: #111;
   z-index: 10000;
+  overflow-y: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -57,13 +58,15 @@
     inset -2px -2px 2px rgba(0, 0, 0, 0.5);
 
   @media #{$mobile-and-tablet-landscape} {
-    flex-direction: row;
-    width: auto;
-    max-width: 95vw;
-    padding: 20px 40px;
-    gap: 40px;
-    align-items: center;
-    justify-content: center;
+    .handheld-or-tv & {
+      flex-direction: row;
+      width: auto;
+      max-width: 95vw;
+      padding: 20px 40px;
+      gap: 40px;
+      align-items: center;
+      justify-content: center;
+    }
   }
 }
 
@@ -82,12 +85,14 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05);
 
   @media #{$mobile-and-tablet-landscape} {
-    width: auto;
-    border-bottom: none;
-    border-right: 2px solid rgba(0, 0, 0, 0.5);
-    padding-bottom: 0;
-    padding-right: 24px;
-    box-shadow: 1px 0 0 rgba(255, 255, 255, 0.05);
+    .handheld-or-tv & {
+      width: auto;
+      border-bottom: none;
+      border-right: 2px solid rgba(0, 0, 0, 0.5);
+      padding-bottom: 0;
+      padding-right: 24px;
+      box-shadow: 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
   }
 }
 
@@ -244,7 +249,9 @@
     inset -2px -2px 2px rgba(0, 0, 0, 0.5);
 
   @media #{$mobile-and-tablet-landscape} {
-    padding: 5px 8px;
+    .handheld-or-tv & {
+      padding: 5px 8px;
+    }
   }
 }
 
@@ -361,14 +368,63 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05);
 
   @media #{$mobile-and-tablet-landscape} {
-    width: auto;
-    border-top: none;
-    border-left: 2px solid rgba(0, 0, 0, 0.5);
-    padding-top: 0;
-    padding-left: 24px;
-    box-shadow: 1px 0 0 rgba(255, 255, 255, 0.05);
-    display: flex;
-    align-items: center;
+    .handheld-or-tv & {
+      width: auto;
+      border-top: none;
+      border-left: 2px solid rgba(0, 0, 0, 0.5);
+      padding-top: 0;
+      padding-left: 24px;
+      box-shadow: 1px 0 0 rgba(255, 255, 255, 0.05);
+      display: flex;
+      align-items: center;
+    }
+  }
+}
+
+.tv-remote {
+  .user-guide { flex-direction: column; }
+  button:focus { outline: 2px solid #7aff7a; outline-offset: 3px; }
+
+  // Keep the power prompt under its button.
+  @media (min-width: 540px) and (orientation: landscape) {
+    .remote-body {
+      display: grid;
+      grid-template-columns: 185px 270px;
+      width: auto;
+      max-width: 98vw;
+      gap: 20px 16px;
+      padding: 24px;
+    }
+
+    .remote-header, .user-guide {
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+    }
+
+    .nmtv-logo { width: 100px; }
+    .user-guide { grid-area: 1 / 2 / 4 / 3; padding-left: 18px; border-left: 2px solid #111; }
+    .power-section { align-self: end; }
+    .power-text { align-self: start; letter-spacing: 1px; }
+
+    @media (min-width: 830px) {
+      .remote-body { grid-template-columns: auto 245px 290px; }
+      .remote-header {
+        grid-row: 1 / 3;
+        align-self: stretch;
+        justify-content: center;
+        padding-right: 16px;
+        border-right: 2px solid #111;
+      }
+      .nmtv-logo { width: 160px; }
+      .user-guide { grid-area: 1 / 3 / 3 / 4; }
+    }
+  }
+
+  @media (max-width: 539px) {
+    gap: 14px;
+    .remote-body { flex-direction: column; width: 320px; gap: 12px; padding: 14px; }
+    .nmtv-logo { width: 104px; }
   }
 }
 
@@ -377,61 +433,49 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
+}
 
-  &.keyboard-hints {
-    flex-direction: column;
-    gap: 8px;
-    flex-wrap: nowrap;
-    justify-content: center;
+.desktop-power {
+  gap: clamp(12px, 2.5dvh, 26px);
+  margin-block: auto;
+  padding-block: 12px;
+
+  .remote-body {
+    padding: clamp(14px, 2.5dvh, 28px) 22px;
+    gap: clamp(10px, 7dvh - 39px, 22px);
+  }
+  .nmtv-logo { width: clamp(90px, 30dvh - 110px, 156px); }
+  .power-section { gap: 8px; }
+  .power-text { color: #bbb; }
+  .hint-label { color: #bbb; }
+  .shared-clip-notice { margin: 0; }
+
+  @media (max-height: 750px) {
+    .remote-header { padding-bottom: 9px; }
+    .user-guide { padding-top: 10px; }
+    .keyboard-hints { row-gap: 4px; }
+    .key-hint { height: 24px; }
   }
 
-  &.android-tv-hints {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex-wrap: nowrap;
-    justify-content: center;
+  @media (max-height: 660px) {
+    padding-block: 6px;
+    .remote-body { padding-block: 10px; gap: 8px; }
+    .power-button { width: 78px; height: 78px; }
+    .nmtv-logo { width: 74px; }
   }
 }
 
-.hint-row {
-  display: flex;
-  justify-content: center;
+.keyboard-hints {
+  display: grid;
+  grid-template-columns: 1fr 60px;
   align-items: center;
-  gap: 16px;
-  width: 100%;
-}
-
-.hint-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  &.horizontal {
-    flex-direction: row;
-    align-items: center;
-  }
+  row-gap: 6px;
+  padding: 0 8px;
 }
 
 .keys-inline {
   display: flex;
-  gap: 2px;
-}
-
-.arrow-keys-compact {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.arrow-row {
-  display: flex;
-  gap: 2px;
-
-  &:first-child {
-    // Center the up arrow
-    justify-content: center;
-  }
+  gap: 4px;
 }
 
 .hint-label {
@@ -681,11 +725,9 @@
   color: #fff;
 }
 
-// Call to action on its own line under the credit
-.support-cta {
-  display: block;
-  margin-top: 4px;
-  color: #fff;
+.support-buttons-row a img {
+  width: min(200px, 85vw);
+  height: auto;
 }
 
 .qr-code-small {

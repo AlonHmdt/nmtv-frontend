@@ -49,9 +49,14 @@ export class PowerButtonComponent {
   // Device type detection as signal for proper change detection
   protected readonly deviceType = signal<'androidtv' | 'desktop' | 'mobile'>('desktop');
 
+  protected readonly tvLayout: boolean;
+  protected readonly desktopLayout: boolean;
+
   constructor() {
     // Set device type detection immediately
     this.deviceType.set(this.helpersService.getDeviceType());
+    this.tvLayout = this.deviceType() === 'androidtv' || this.helpersService.isTvBrowser();
+    this.desktopLayout = this.deviceType() === 'desktop' && !this.tvLayout;
 
     // Reset animation state when powered off
     effect(() => {

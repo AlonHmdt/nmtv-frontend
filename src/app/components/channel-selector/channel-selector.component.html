@@ -65,20 +65,6 @@
         </div>
       </div>
     } @else {
-    @if (isSpecialChannelEnabled()) {
-    <div class="special-broadcast-slot">
-      <button class="special-event-button retro-button" (click)="onSpecialChannelClick()"
-        [attr.tabindex]="isMenuOpen() ? 0 : -1">
-        <div class="special-content">
-          <span class="special-icon">{{ getSpecialEventIcon1() }}</span>
-          <span class="special-text">{{ getSpecialEventLabel() }}</span>
-          <span class="special-icon">{{ getSpecialEventIcon2() }}</span>
-        </div>
-        <div class="scanlines-overlay"></div>
-      </button>
-    </div>
-    }
-
     <div class="channel-list retro-inset-panel">
       @for (channel of channels(); track channel.id) {
       <button class="channel-item retro-button" [class.active]="isActive(channel.id)"
@@ -89,12 +75,22 @@
       }
     </div>
 
+    @if (partyEnabled || isSpecialChannelEnabled()) {
+      <div class="features">
+        @if (isSpecialChannelEnabled()) {
+          <button class="special-event-button retro-button" [class.active]="isActive(specialChannel)"
+            (click)="onSpecialChannelClick()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
+            <span aria-hidden="true">{{ getSpecialEventIcon1() }}</span>{{ getSpecialEventLabel() }}
+          </button>
+        }
+        @if (partyEnabled) {
+          <button class="party-mode-key retro-button" (click)="intro.showModal()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
+            <span aria-hidden="true">🎉</span> Party Mode
+          </button>
+        }
+      </div>
+    }
     <div class="menu-actions">
-      @if (partyEnabled) {
-      <button class="party-mode-key retro-button" (click)="intro.showModal()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
-        <span aria-hidden="true">🎉</span> Party Mode
-      </button>
-      }
       <button class="settings-button retro-button" (click)="openSettings()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
         <i class="bi bi-tools settings-icon" aria-hidden="true"></i>
         <span class="settings-text">Mix Master</span>

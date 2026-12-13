@@ -1,9 +1,5 @@
 @use '../../../styles/breakpoints' as *;
 
-.menu-actions .party-mode-key {border-color:#706148; color:#ecd390;}
-.party-mode-key span {font-size:19px;}
-@media #{$mobile-and-tablet-portrait} { .party-mode-key {grid-column:1/-1; flex-direction:row!important; gap:8px;} }
-
 .channel-selector {
   position: fixed;
   z-index: 1000;
@@ -31,9 +27,11 @@
   bottom: 0;
   left: 50%;
   transform: translateX(-50%) translateY(100%);
-  width: 500px;
+  width: min(96vw,620px);
   max-width: 95vw;
-  max-height: 85vh;
+  max-height: 98dvh;
+  overflow:auto;
+  scrollbar-color:#666 transparent;
   border-radius: 24px 24px 0 0;
   border: 8px solid #1a1a1a;
   border-bottom: none;
@@ -225,9 +223,9 @@
   overflow-y: auto;
   padding: 12px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4,minmax(0,1fr));
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 
   &::-webkit-scrollbar {
     width: 6px;
@@ -301,109 +299,18 @@
 
 }
 
-.special-broadcast-slot {
-  margin-bottom: 12px;
-
-  .special-event-button {
-    width: 100%;
-    height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    // Inherits retro-button styles for background/border
-    position: relative;
-    overflow: hidden;
-    transition: all 0.2s ease;
-
-    // Add specific hover like other menu buttons
-    &:hover {
-      background: linear-gradient(145deg, #444, #333);
-      color: #fff;
-      transform: translateY(-1px);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.5),
-        0 4px 8px rgba(0, 0, 0, 0.5);
-      filter: brightness(1.1);
-    }
-
-    &:active {
-      transform: translateY(1px);
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
-      filter: brightness(0.95);
-    }
-
-    .special-content {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      z-index: 2;
-    }
-
-    .special-text {
-      font: 700 11px 'Roboto Mono', monospace;
-      color: #ccc; // Standard text color
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
-    }
-
-    .special-icon {
-      font-size: 14px;
-    }
-  }
-
-  @media #{$mobile-and-tablet-portrait} {
-    margin-bottom: 8px;
-
-    .special-event-button {
-      height: 36px;
-
-      .special-text {
-        font-size: 10px;
-      }
-    }
-  }
-
-  @media #{$mobile-and-tablet-landscape} {
-    margin-bottom: 8px;
-    margin-right: 0;
-
-    .special-event-button {
-      height: 36px;
-    }
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes popIn {
-  from {
-    transform: translateY(-50%) scale(0);
-    opacity: 0;
-  }
-
-  to {
-    transform: translateY(-50%) scale(1);
-    opacity: 1;
-  }
-}
-
 .menu-actions {
   display: flex;
   justify-content: center;
-  gap: 16px;
-  padding: 16px;
+  gap: 10px;
+  padding: 11px;
   background: #181818;
   border-radius: 12px;
   box-shadow: inset 2px 2px 6px rgba(0, 0, 0, 0.6), inset -1px -1px 2px rgba(255, 255, 255, 0.05);
   border: 1px solid #333;
 
   button {
-    width: 90px;
+    flex:1; min-width:0;
     height: 70px;
     display: flex;
     flex-direction: column;
@@ -701,3 +608,30 @@ button:focus-visible,
 .party-display-actions {margin-top:8px}
 .party-keys {grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}
 @media #{$short-landscape} { .party-remote-body {grid-area:1/2/3/3;display:flex;align-items:center;gap:10px}.party-keys{padding:8px}.party-keys .channel-item{height:55px} }
+
+.features {
+  display:flex;gap:10px;margin-bottom:12px;
+  button {
+    display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:0;
+    min-height:clamp(46px,7dvh,66px);padding:5px;font:700 12px 'Roboto Mono',monospace;
+    text-transform:uppercase;
+    span {font-size:20px;}
+  }
+  .party-mode-key {color:#ecd390;border:1px solid #706148;}
+  .special-event-button:not(.active) {color:#a0e7d6;border:1px solid #517774;}
+}
+@media(max-width:525px) {
+  .features button {font-size:10px;}
+  .menu-actions {gap:12px;padding:10px;}
+  .menu-actions button,.menu-actions .toggle-content {height:44px;flex-direction:row;gap:5px;letter-spacing:0;}
+  .menu-actions button:last-child:nth-child(odd) {grid-column:1/-1;}
+}
+@media(orientation:landscape) and (max-height:490px) {
+  .side-menu {display:flex;flex-direction:column;height:auto;padding:6px 10px 42px;width:min(96vw,600px);}
+  .remote-header {padding:0 6px 4px;margin:0 0 6px;}
+  .features {margin-bottom:6px;}
+  .features button {min-height:38px;font-size:11px;}
+  .channel-list .channel-item {height:46px;gap:2px;}
+  .menu-actions {gap:8px;padding:6px;}
+  .menu-actions button,.menu-actions .toggle-content {height:38px;flex-direction:row;gap:5px;letter-spacing:0;}
+}

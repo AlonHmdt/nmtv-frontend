@@ -1,7 +1,8 @@
 <div class="crt-off-screen" [class.powering-on]="isAnimating()"
   [class.animation-complete]="!isAnimating() && isPoweredOn()">
   @if (!isAnimating()) {
-  <div class="power-layout-wrapper">
+  <div class="power-layout-wrapper" [class.tv-remote]="tvLayout"
+    [class.desktop-power]="desktopLayout" [class.handheld-or-tv]="!desktopLayout">
     <!-- Shown when the visitor arrived through a shared clip link -->
     @if (sharedClipNotice(); as notice) {
     <div class="shared-clip-notice" role="status">
@@ -18,7 +19,7 @@
 
       <div class="power-section">
         <div class="power-label">POWER</div>
-        <button class="power-button" (click)="onPowerClick()" [disabled]="isLoading()">
+        <button class="power-button" aria-label="Power on" (click)="onPowerClick()" [disabled]="isLoading()">
           <div class="button-inner">
             @if (isLoading()) {
             <svg class="spinner" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -47,8 +48,8 @@
         </div>
         } @else if (deviceType() === 'androidtv') {
         <span>PRESS SELECT TO START</span>
-        } @else if (deviceType() === 'desktop') {
-        <span>POWER ON/HIT ENTER TO START</span>
+        } @else if (deviceType() === 'desktop' || tvLayout) {
+        <span>PRESS ENTER TO START</span>
         } @else {
         <span>POWER ON TO START</span>
         }
@@ -82,51 +83,21 @@
             </div>
           </div>
         </div>
-        } @else if (deviceType() === 'desktop') {
-        <div class="guide-item keyboard-hints">
-          <div class="hint-row">
-            <span class="hint-group horizontal">
-              <div class="keys-inline">
-                <span class="key-hint"><i class="bi bi-arrow-up"></i></span>
-                <span class="key-hint"><i class="bi bi-arrow-down"></i></span>
-              </div>
-              <span class="hint-label">Switch Channel</span>
-            </span>
-          </div>
-          <div class="hint-row">
-            <span class="hint-group horizontal">
-              <div class="keys-inline">
-                <span class="key-hint"><i class="bi bi-arrow-left"></i></span>
-                <span class="key-hint"><i class="bi bi-arrow-right"></i></span>
-              </div>
-              <span class="hint-label">Volume Control</span>
-            </span>
-          </div>
-          <div class="hint-row">
-            <span class="hint-group horizontal">
-              <span class="key-hint">SPACE</span>
-              <span class="hint-label">Menu Toggle</span>
-            </span>
-            <span class="hint-group horizontal">
-              <span class="key-hint">ENTER</span>
-              <span class="hint-label">Select</span>
-            </span>
-          </div>
-          <div class="hint-row">
-            <span class="hint-group horizontal">
-              <div class="arrow-keys-compact">
-                <div class="arrow-row">
-                  <span class="key-hint"><i class="bi bi-arrow-up"></i></span>
-                </div>
-                <div class="arrow-row">
-                  <span class="key-hint"><i class="bi bi-arrow-left"></i></span>
-                  <span class="key-hint"><i class="bi bi-arrow-down"></i></span>
-                  <span class="key-hint"><i class="bi bi-arrow-right"></i></span>
-                </div>
-              </div>
-              <span class="hint-label">In Menu</span>
-            </span>
-          </div>
+        } @else if (deviceType() === 'desktop' || tvLayout) {
+        <div class="keyboard-hints">
+          <span class="hint-label">Channel</span>
+          <span class="keys-inline">
+            <kbd class="key-hint"><i class="bi bi-arrow-up" aria-label="Up"></i></kbd>
+            <kbd class="key-hint"><i class="bi bi-arrow-down" aria-label="Down"></i></kbd>
+          </span>
+          <span class="hint-label">Volume</span>
+          <span class="keys-inline">
+            <kbd class="key-hint"><i class="bi bi-arrow-left" aria-label="Left"></i></kbd>
+            <kbd class="key-hint"><i class="bi bi-arrow-right" aria-label="Right"></i></kbd>
+          </span>
+          <span class="hint-label">Toggle menu</span><kbd class="key-hint">SPACE</kbd>
+          <span class="hint-label">Navigate menu</span><kbd class="key-hint">ARROWS</kbd>
+          <span class="hint-label">Select</span><kbd class="key-hint">ENTER</kbd>
         </div>
         } @else if (deviceType() === 'mobile') {
         <div class="guide-item">
@@ -137,12 +108,10 @@
     </div>
 
     <div class="support-button">
-      <!-- Three lines: the credit, a random supporter's name, then an invite to be the next one -->
       <p class="support-text">
         @if (thankedSupporter) {
         <span class="support-credit">This broadcast is brought to you by</span>
         <span class="supporter-name"><bdi>{{ thankedSupporter.name }}</bdi></span>
-        <span class="support-cta">Your name here next?</span>
         } @else {
         Enjoying NMTV? Help keep the music playing!
         }
