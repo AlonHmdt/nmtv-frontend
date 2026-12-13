@@ -12,8 +12,8 @@ describe('OldTVEffect', () => {
     }
   }
 
-  function make(mode: 'oldTV' | 'channelSwitch', tvMode = false): any {
-    const fx: any = new OldTVEffect(document.createElement('canvas'), mode, { tvMode });
+  function make(mode: 'oldTV' | 'channelSwitch', tvMode = false, texturedSwitch = false): any {
+    const fx: any = new OldTVEffect(document.createElement('canvas'), mode, { tvMode, texturedSwitch });
     fx.start();
     return fx;
   }
@@ -48,8 +48,38 @@ describe('OldTVEffect', () => {
     });
   }
 
+  it('reuses sharp TV snow across switches and keeps flips off the overlay layers', () => {
+    spyOnProperty(window, 'innerWidth').and.returnValue(1920);
+    spyOnProperty(window, 'innerHeight').and.returnValue(1080);
+    effect = make('channelSwitch', true, true);
+    const draw = spyOn(effect.ctx, 'drawImage').and.callThrough();
+    frames(100);
+    const texture = effect.switchNoise;
+    const scale = spyOn(effect.ctx, 'scale').and.callThrough();
+    spyOn(Math, 'random').and.returnValue(0);
+    frames(200, 300);
+    effect.stop();
+    effect.start();
+    frames(400);
+    const crops = draw.calls.allArgs().filter(args => args[0] === texture);
+    expect(crops.length).toBe(4);
+    expect(crops[1].slice(3)).toEqual([960, 540, 0, 0, 1920, 1080]);
+    expect(crops[1].slice(1, 3)).not.toEqual(crops[2].slice(1, 3));
+    expect(scale).toHaveBeenCalledWith(-1, -1);
+    expect(effect.ctx.getTransform().isIdentity).toBeTrue();
+    expect(createImageData).toHaveBeenCalledTimes(1);
+    expect(effect.snowData).toBeUndefined();
+  });
+
+  it('keeps the texture opt-in TV only', () => {
+    effect = make('channelSwitch', false, true);
+    frames(100);
+    expect(effect.switchNoise).toBeUndefined();
+    expect(effect.snowData).toBeDefined();
+  });
+
   it('draws 30 fresh frames per second even with rounded 60 Hz timestamps', () => {
-    effect = make('channelSwitch', true);
+    effect = make('channelSwitch', true, true);
     const paint = spyOn(effect, 'drawSnow');
     for (let i = 0; i < 60; i++) frames(Math.round(i * 1000 / 60));
     expect(paint).toHaveBeenCalledTimes(30);
@@ -58,10 +88,10 @@ describe('OldTVEffect', () => {
   it('caps 4K TV effects at 1080p and rebuilds buffers only when the size changes', () => {
     const width = spyOnProperty(window, 'innerWidth').and.returnValue(3840);
     const height = spyOnProperty(window, 'innerHeight').and.returnValue(2160);
-    effect = make('channelSwitch', true);
+    effect = make('channelSwitch', true, true);
     frames(100);
     expect([effect.canvas.width, effect.canvas.height]).toEqual([1920, 1080]);
-    expect(createImageData).toHaveBeenCalledWith(480, 270);
+    expect(createImageData).toHaveBeenCalledWith(1024, 604);
     window.dispatchEvent(new Event('resize'));
     frames(200);
     expect(createImageData).toHaveBeenCalledTimes(1);
@@ -69,7 +99,7 @@ describe('OldTVEffect', () => {
     height.and.returnValue(720);
     window.dispatchEvent(new Event('resize'));
     frames(300);
-    expect(createImageData).toHaveBeenCalledWith(320, 180);
+    expect(createImageData).toHaveBeenCalledWith(704, 424);
     expect(createImageData).toHaveBeenCalledTimes(2);
   });
 
@@ -101,7 +131,7 @@ describe('OldTVEffect', () => {
 
   describe('light VCR mode (TV browsers and Android TV)', () => {
     beforeEach(() => {
-      effect = new OldTVEffect(canvas, 'oldTV', { tvMode: true });
+      effect = new OldTVEffect(canvas, 'oldTV', { tvMode: true, texturedSwitch: true });
       effect.start();
     });
 
@@ -119,12 +149,12 @@ describe('OldTVEffect', () => {
       ]);
     });
 
-    it('switches between fresh static and the same VCR texture', () => {
+    it('switches between textured static and the same VCR texture', () => {
       frames(100);
       const texture = effect.vcrNoise;
       effect.setMode('channelSwitch');
       frames(200, 300);
-      expect(effect.snowData).toBeDefined();
+      expect(effect.switchNoise).toBeDefined();
       effect.setMode('oldTV');
       frames(400);
       expect(effect.vcrNoise).toBe(texture);

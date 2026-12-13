@@ -364,7 +364,8 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     if (!this.staticCanvas) return;
     this.oldTVEffect = new OldTVEffect(this.staticCanvas.nativeElement, 'channelSwitch', {
-      tvMode: this.helpersService.isTV()
+      tvMode: this.helpersService.isTV(),
+      texturedSwitch: true
     });
     this.oldTVEffect.start();
     this.setNamedTimeout('minStatic', () => this.minStaticTimePassed.set(true), this.CHANNEL_SWITCH_DELAY_MS);

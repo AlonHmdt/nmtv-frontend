@@ -3,6 +3,8 @@ export type EffectMode = 'oldTV' | 'channelSwitch';
 export interface OldTVEffectOptions {
   /** Applies to both the TV app and built-in TV browsers. */
   tvMode?: boolean;
+  /** Opt in on the main player only. Party tuning keeps its existing noise. */
+  texturedSwitch?: boolean;
 }
 
 function getRandomInt(min: number, max: number): number {
@@ -22,7 +24,11 @@ export class OldTVEffect {
   private mode: EffectMode = 'oldTV';
   private readonly tvMode: boolean;
 
-  // One reusable buffer per size. Switching channels always generates fresh snow.
+  private readonly texturedSwitch: boolean;
+  private switchNoise?: HTMLCanvasElement;
+  private lastSwitchCrop = -1;
+
+  // Reusable buffer for desktop, mobile and Party tuning.
   private snowCanvas: HTMLCanvasElement;
   private snowCtx: CanvasRenderingContext2D;
   private snowData?: ImageData;
@@ -52,6 +58,7 @@ export class OldTVEffect {
     this.ctx = canvas.getContext('2d')!;
     this.mode = mode;
     this.tvMode = !!options.tvMode;
+    this.texturedSwitch = this.tvMode && !!options.texturedSwitch;
 
     this.snowCanvas = document.createElement('canvas');
     this.snowCtx = this.snowCanvas.getContext('2d')!;
@@ -77,6 +84,8 @@ export class OldTVEffect {
     this.snowCanvas.height = Math.max(1, Math.floor(height / divisor));
     this.snowData = undefined;
     this.snowPixels = undefined;
+    this.switchNoise = undefined;
+    this.lastSwitchCrop = -1;
     this.vcrNoise = undefined;
     this.lastCrop = -1;
     this.scanlinesCache = null;
@@ -146,6 +155,8 @@ export class OldTVEffect {
 
     if (this.settings === TV_VCR) {
       this.drawVcrNoise(width, height);
+    } else if (this.texturedSwitch) {
+      this.drawSwitchNoise(width, height);
     } else {
       if (!this.snowData || !this.snowPixels) {
         this.snowData = this.snowCtx.createImageData(this.snowCanvas.width, this.snowCanvas.height);
@@ -164,21 +175,43 @@ export class OldTVEffect {
     }
   }
 
+  private createNoiseTexture(width: number, height: number): HTMLCanvasElement {
+    const texture = document.createElement('canvas');
+    texture.width = width;
+    texture.height = height;
+    const ctx = texture.getContext('2d')!;
+    const data = ctx.createImageData(width, height);
+    this.fillNoise(new Uint32Array(data.data.buffer));
+    ctx.putImageData(data, 0, 0);
+    return texture;
+  }
+
+  // Restore two-pixel grain without generating half a million random pixels per frame.
+  // drawSnow saves/restores the transform so the scanlines and vignette stay stationary.
+  private drawSwitchNoise(width: number, height: number): void {
+    const w = Math.max(1, Math.floor(width / 2));
+    const h = Math.max(1, Math.floor(height / 2));
+    const margin = 64;
+    this.switchNoise ??= this.createNoiseTexture(w + margin, h + margin);
+
+    const stride = margin + 1;
+    let crop = getRandomInt(0, stride * stride - 1);
+    if (crop === this.lastSwitchCrop) crop = (crop + 1) % (stride * stride);
+    this.lastSwitchCrop = crop;
+
+    const flipX = Math.random() < 0.5;
+    const flipY = Math.random() < 0.5;
+    this.ctx.translate(flipX ? width : 0, flipY ? height : 0);
+    this.ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+    this.ctx.drawImage(this.switchNoise, crop % stride, Math.floor(crop / stride), w, h, 0, 0, width, height);
+  }
+
   // 65 x 65 possible crops instead of cycling through a short sequence of frames.
   private drawVcrNoise(width: number, height: number): void {
     const w = this.snowCanvas.width;
     const h = this.snowCanvas.height;
     const margin = 64;
-    if (!this.vcrNoise) {
-      const texture = document.createElement('canvas');
-      texture.width = w + margin;
-      texture.height = h + margin;
-      const ctx = texture.getContext('2d')!;
-      const data = ctx.createImageData(texture.width, texture.height);
-      this.fillNoise(new Uint32Array(data.data.buffer));
-      ctx.putImageData(data, 0, 0);
-      this.vcrNoise = texture;
-    }
+    this.vcrNoise ??= this.createNoiseTexture(w + margin, h + margin);
 
     const stride = margin + 1;
     let crop = getRandomInt(0, stride * stride - 1);
