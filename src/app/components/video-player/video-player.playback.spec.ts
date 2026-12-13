@@ -88,6 +88,24 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
     component.ngOnDestroy();
   });
 
+  it('starts immediately then coalesces fast switches with two seconds of static from the last key', () => {
+    const sound = spyOn(TestBed.inject(HelpersService), 'playStaticSound');
+    const load = component.queueService.switchChannel = jasmine.createSpy().and.resolveTo();
+    spyOn(performance, 'now').and.returnValues(1000, 1100);
+    component.showChannelSwitchStatic.set(false);
+    component.initiateChannelSwitch();
+    component.scheduleChannelLoad(Channel.DECADE_1990S);
+    jasmine.clock().tick(100);
+    component.initiateChannelSwitch();
+    component.scheduleChannelLoad(Channel.ROCK);
+    expect(load.calls.allArgs()).toEqual([[Channel.DECADE_1990S, 0], [Channel.ROCK, 200]]);
+    expect(sound).toHaveBeenCalledTimes(1);
+    jasmine.clock().tick(1999);
+    expect(component.minStaticTimePassed()).toBeFalse();
+    jasmine.clock().tick(1);
+    expect(component.minStaticTimePassed()).toBeTrue();
+  });
+
   it('keeps the two-second power-on static without playing a second sound', () => {
     const sound = spyOn(TestBed.inject(HelpersService), 'playStaticSound');
     component.staticCanvas = { nativeElement: document.createElement('canvas') };
@@ -101,6 +119,55 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
     TestBed.tick();
     expect(component.showChannelSwitchStatic()).toBeFalse();
     expect(sound).not.toHaveBeenCalled();
+  });
+
+  it('recovers in place and skips a sustained freeze locally, without marking the song unavailable', () => {
+    const player = { ...fakePlayer(STATE.PLAYING), getCurrentTime: () => 72 };
+    component.player = player;
+    component.apiReady.set(true);
+    component.playedCurrent = true;
+    component.showChannelSwitchStatic.set(false);
+    const time = spyOn(performance, 'now');
+    spyOnProperty(document, 'hidden').and.returnValue(false);
+    const online = spyOnProperty(navigator, 'onLine').and.returnValue(false);
+    const control = TestBed.inject(VideoPlayerControlService);
+    const tick = (start: number) => {
+      for (let i = 0; i <= 50; i += 2) {
+        time.and.returnValue(start + i * 1000);
+        component.monitorPlayback();
+      }
+    };
+    tick(0);
+    online.and.returnValue(true);
+    control.pauseVideo();
+    tick(52000);
+    expect(player.playVideo).not.toHaveBeenCalled();
+    expect(player.loadVideoById).not.toHaveBeenCalled();
+    control.resumeVideo();
+    tick(104000);
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+    expect(player.loadVideoById).toHaveBeenCalledOnceWith({ videoId: 'videoAAAAAA', startSeconds: 72 });
+    expect(queueService.removeVideoLocally).toHaveBeenCalledOnceWith('videoAAAAAA');
+    expect(queueService.markVideoAsUnavailable).not.toHaveBeenCalled();
+  });
+
+  it('stops endless snow while retrying an empty channel and resumes on reconnect', () => {
+    currentVideo.set(undefined);
+    const refill = jasmine.createSpy().and.resolveTo();
+    component.queueService.refillIfEmpty = refill;
+    const time = spyOn(performance, 'now').and.returnValue(0);
+    spyOnProperty(document, 'hidden').and.returnValue(false);
+    const online = spyOnProperty(navigator, 'onLine').and.returnValue(false);
+    component.monitorPlayback();
+    time.and.returnValue(8000);
+    component.monitorPlayback();
+    expect(component.reconnecting()).toBeTrue();
+    expect(refill).not.toHaveBeenCalled();
+    spyOn(component, 'loadYouTubeAPI');
+    online.and.returnValue(true);
+    component.onConnectionChange();
+    expect(refill).toHaveBeenCalledTimes(1);
+    expect(component.loadYouTubeAPI).toHaveBeenCalledTimes(1);
   });
 
   describe('starting playback', () => {

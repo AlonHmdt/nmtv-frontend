@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Channel, VideoBlock } from '../models/video.model';
 import { CustomPlaylistService } from './custom-playlist.service';
 import { QueueService } from './queue.service';
@@ -31,6 +31,22 @@ describe('QueueService - shared clips', () => {
       ]
     });
     service = TestBed.inject(QueueService);
+  });
+
+  it('cancels obsolete requests and skips intermediate channels without blocking navigation', async () => {
+    const slow = new Subject<VideoBlock>();
+    getNextVideos.and.returnValues(slow, of(makeBlock(['final'])));
+    const first = service.switchChannel(Channel.ROCK);
+    expect(slow.observed).toBeTrue();
+    const second = service.switchChannel(Channel.DECADE_1990S, 200);
+    expect(slow.observed).toBeFalse();
+    expect(service.currentChannel()).toBe(Channel.DECADE_1990S);
+    await service.refillIfEmpty();
+    const last = service.switchChannel(Channel.ROCK, 10);
+    expect(getNextVideos).toHaveBeenCalledTimes(1);
+    await Promise.all([first, second, last]);
+    expect(getNextVideos).toHaveBeenCalledTimes(2);
+    expect(service.currentVideo().id).toBe('final');
   });
 
   describe('initializeQueue', () => {

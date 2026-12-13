@@ -626,6 +626,16 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.player.dispose();
     this.mediaPlay = 0; this.tuned.set(false);
   }
+  @HostListener('window:offline')
+  onOffline() {
+    if (this.host) this.player.connectionLost();
+  }
+
+  @HostListener('window:online')
+  onOnline() {
+    if (this.active && this.session) void this.poll();
+  }
+
   private async poll() {
     const session = this.session;
     if (!session || this.fetching) return;
@@ -636,6 +646,10 @@ export class PartyComponent implements OnInit, OnDestroy {
         if (this.notice() === this.pollErrorMessage || (this.host && this.notice() === ROOM_TIMEOUT)) this.notice.set('');
         this.pollErrorMessage = undefined;
         this.apply(state);
+        if (this.host && this.state()?.play === state.play) {
+          this.player.checkProgress(state.play, !!this.panel() || this.playbackRecovery() ||
+            state.phase === 'lobby' || state.phase === 'stalled');
+        }
         if (this.host && state.phase === 'open' && !state.deadline && this.player.remaining() > 0)
           this.sendEvent('playing', state.play, this.player.remaining());
         if (this.host && this.player.position() > 0)
@@ -645,7 +659,10 @@ export class PartyComponent implements OnInit, OnDestroy {
           );
       }
     } catch (error) {
-      if (this.session === session) this.failed(error, true);
+      if (this.session === session) {
+        if (navigator.onLine === false) this.onOffline();
+        this.failed(error, true);
+      }
     } finally {
       this.fetching = false;
       if (this.refreshOnReturn) {

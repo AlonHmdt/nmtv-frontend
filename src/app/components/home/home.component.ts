@@ -128,10 +128,9 @@ export class HomeComponent implements OnInit {
   }
 
   private async waitForBackend(): Promise<boolean> {
-    const maxRetries = 40; // Max 40 retries (about 120 seconds with 3 second intervals)
     let retries = 0;
 
-    while (retries < maxRetries && !this.destroyRef.destroyed) {
+    while (!this.destroyRef.destroyed) {
       const readyData: ReadyData = await this.youtubeService.checkBackendReady();
       if (this.destroyRef.destroyed) return false;
       
@@ -154,12 +153,20 @@ export class HomeComponent implements OnInit {
       }
 
       retries++;
-      // Wait 3 seconds before next retry
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      // Slow down after two minutes, but do not leave Power disabled after a long outage.
+      await new Promise<void>(resolve => {
+        const finish = () => {
+          window.clearTimeout(timer);
+          window.removeEventListener('online', finish);
+          unregister();
+          resolve();
+        };
+        const timer = window.setTimeout(finish, retries < 40 ? 3000 : 30000);
+        const unregister = this.destroyRef.onDestroy(finish);
+        window.addEventListener('online', finish);
+      });
     }
 
-    // Backend failed - keep isLoading true so button stays disabled
-    this.backendIsReady.set(false);
     return false;
   }
 
