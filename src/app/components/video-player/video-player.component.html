@@ -8,6 +8,10 @@
   <canvas #staticCanvas class="tv-static-canvas" [class.channel-switch]="showChannelSwitchStatic()"
     [class.active]="oldTVEnabled() || showChannelSwitchStatic()"></canvas>
 
+  @if (reconnecting()) {
+    <div class="reconnecting" role="status">Reconnecting…</div>
+  }
+
   <!-- Transparent overlay to block all interaction with video -->
   <div class="interaction-blocker" (click)="toggleMute()"></div>
 

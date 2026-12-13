@@ -10,6 +10,7 @@ import { CustomPlaylistService } from '../../services/custom-playlist.service';
 import { ModalStateService } from '../../services/modal-state.service';
 import { VideoItem, Channel, Channels, getNavigationChannels } from '../../models/video.model';
 import { OldTVEffect, EffectMode } from './tv-static-effect';
+import { PlaybackWatch } from '../../utils/playback-watch';
 import { parseVideoTitle } from '../../utils/share-link.utils';
 
 
@@ -91,6 +92,15 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   private specialEventNoticeShown = false;
   isUserMuted = signal(false); // Track if user explicitly muted the player
 
+  private readonly watch = new PlaybackWatch();
+  private monitor?: number;
+  private missingSince?: number;
+  private nextRetry = 0;
+  private wasOffline = false;
+  private playedCurrent = false;
+  private destroyed = false;
+  readonly reconnecting = signal(false);
+
   private overlayTimeouts: number[] = [];
   private apiReady = signal(false);
   private overlaysStarted = false;
@@ -161,6 +171,11 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     effect(() => {
       const video = this.currentVideo();
       const ready = this.apiReady();
+      this.watch.reset();
+      if (video && ready) this.reconnecting.set(false);
+      this.playedCurrent = false;
+      this.loadAttempts = 0;
+      this.clearNamedTimeout('playerRetry');
       
       // DON'T track restoredState as a dependency - read it only when loading
       // This prevents the effect from triggering when restoredState changes before the queue updates
@@ -242,8 +257,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
       const enabled = this.oldTVEnabled();
       const channelSwitch = this.showChannelSwitchStatic();
 
+      const reconnecting = this.reconnecting();
       if (this.oldTVEffect) {
-        if (enabled || channelSwitch) {
+        if (!reconnecting && (enabled || channelSwitch)) {
           // Set the appropriate mode based on which effect is active
           const mode: EffectMode = channelSwitch ? 'channelSwitch' : 'oldTV';
           this.oldTVEffect.setMode(mode);
@@ -299,7 +315,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
           this.scheduleChannelLoad(request.channel);
         } else {
           // Direct switch without static effect
-          this.queueService.switchChannel(request.channel);
+          void this.queueService.switchChannel(request.channel).catch(() => this.monitorPlayback());
         }
 
         // Clear the request after processing
@@ -349,6 +365,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     // Load YouTube API and set apiReady signal
     // This must happen in ngOnInit to ensure it runs before effects process
     this.loadYouTubeAPI();
+    this.monitor = window.setInterval(() => this.monitorPlayback(), 2000);
+    window.addEventListener('online', this.onConnectionChange);
+    window.addEventListener('offline', this.onConnectionChange);
 
     // Add keyboard shortcut for testing: Press 'N' to skip to next video
     window.addEventListener('keydown', this.boundHandlers.keyPress);
@@ -373,6 +392,10 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    clearInterval(this.monitor);
+    window.removeEventListener('online', this.onConnectionChange);
+    window.removeEventListener('offline', this.onConnectionChange);
     this.clearTimeouts();
     this.clearAllNamedTimeouts();
     this.stopPositionUpdates();
@@ -399,6 +422,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
    * Keeps video playing in background for authentic TV experience.
    */
   private handleVisibilityChange(): void {
+    this.watch.reset();
     if (!this.player) return;
 
     try {
@@ -560,6 +584,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.showCaptionMask();
     this.minStaticTimePassed.set(false);
     this.isVideoPlaying.set(false);
+    this.reconnecting.set(false);
+    this.missingSince = undefined;
+    this.nextRetry = 0;
     this.maxStaticTimePassed.set(false);
     this.isFirstVideo = true;
     this.clearChannelSwitchTimeouts();
@@ -582,7 +609,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private scheduleChannelLoad(nextChannel: Channel): void {
     // Switch channel immediately to start loading the new video right away
-    this.queueService.switchChannel(nextChannel);
+    void this.queueService.switchChannel(nextChannel).catch(() => this.monitorPlayback());
 
     this.setNamedTimeout('minStatic', () => {
       this.minStaticTimePassed.set(true);
@@ -642,6 +669,75 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  private readonly onConnectionChange = () => {
+    this.watch.reset();
+    this.nextRetry = 0;
+    this.monitorPlayback();
+  };
+
+  private monitorPlayback(): void {
+    if (this.destroyed || document.hidden || this.videoPlayerControl.shouldPause()) {
+      this.watch.reset();
+      return;
+    }
+    const now = performance.now();
+    const video = this.currentVideo();
+    const online = navigator.onLine !== false;
+    if (!online) {
+      this.wasOffline = true;
+      this.watch.reset();
+    }
+
+    if (!video || !this.apiReady() || !this.player) {
+      this.missingSince ??= now;
+      const wait = now - this.missingSince;
+      if (wait >= 8000 && !this.reconnecting()) {
+        this.helpersService.stopStaticSound();
+        this.reconnecting.set(true);
+      }
+      if (online && now >= this.nextRetry) {
+        this.nextRetry = now + 8000;
+        if (!video) void this.queueService.refillIfEmpty().catch(() => { /* next timed attempt */ });
+        if (!this.apiReady() && (wait >= 12000 || this.wasOffline)) {
+          document.querySelector('script[src="https://www.youtube.com/iframe_api"]')?.remove();
+          this.loadYouTubeAPI();
+        } else if (video && this.apiReady() && wait >= 8000) {
+          this.initPlayer();
+        }
+      }
+      return;
+    }
+
+    this.missingSince = undefined;
+    this.reconnecting.set(false);
+    if (!online) return;
+    try {
+      const id = this.player.getVideoData?.()?.video_id;
+      if (id && id !== video.id) return;
+      const state = this.player.getPlayerState();
+      if (this.wasOffline) {
+        this.wasOffline = false;
+        if (state === YT.PlayerState.ENDED) {
+          void this.playNextVideo();
+          return;
+        }
+        if (state !== YT.PlayerState.PLAYING) this.player.playVideo();
+      }
+      // Do not skip an autoplay-blocked start or fight an intentional pause.
+      const progressing = state === YT.PlayerState.PLAYING && this.playedCurrent;
+      if (this.showChannelSwitchStatic() || (!progressing && state !== YT.PlayerState.BUFFERING)) {
+        this.watch.reset();
+        return;
+      }
+      const position = this.player.getCurrentTime();
+      switch (this.watch.sample(position)) {
+        case 'resume': this.player.playVideo(); break;
+        case 'reload': this.player.loadVideoById({ videoId: video.id, startSeconds: position }); break;
+        case 'skip': this.skipToNextVideo(video); break;
+      }
+    } catch { /* The iframe can be unavailable while reconnecting. */ }
+  }
+
   private loadYouTubeAPI(): void {
     // Check if YT API is already loaded
     if ((window as any).YT && (window as any).YT.Player) {
@@ -696,11 +792,12 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Ensure container element exists in DOM - use requestAnimationFrame for proper timing
     requestAnimationFrame(() => {
+      if (this.destroyed || video !== this.currentVideo() || this.player) return;
       const playerElement = document.getElementById('youtube-player');
       if (!playerElement) {
         // Retry after next frame if element not found
         setTimeout(() => {
-          if (!this.player) {
+          if (!this.destroyed && !this.player && this.currentVideo() === video) {
             this.initPlayer();
           }
         }, 100);
@@ -862,7 +959,10 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
 
   private onPlayerStateChange(event: any): void {
+    const id = event.target?.getVideoData?.()?.video_id;
+    if (!this.currentVideo() || (id && id !== this.currentVideo()?.id)) return;
     if (event.data === YT.PlayerState.PLAYING) {
+      this.playedCurrent = true;
       this.isVideoPlaying.set(true);
       // A song that starts without the static (the next song in the queue): its mask timer starts now.
       // Behind the static, the static-hide effect starts it instead.
@@ -995,9 +1095,11 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
    * Update current playback position to QueueService.
    */
   private updatePlaybackPosition(): void {
-    if (!this.player) return;
+    if (!this.player || !this.currentVideo()) return;
 
     try {
+      const id = this.player.getVideoData?.()?.video_id;
+      if (id && id !== this.currentVideo()?.id) return;
       const position = this.player.getCurrentTime();
       const duration = this.player.getDuration();
 
@@ -1083,6 +1185,13 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private onPlayerError(event: any): void {
+    if (!this.currentVideo() || this.destroyed) return;
+    const reportedId = event.target?.getVideoData?.()?.video_id;
+    if (reportedId && reportedId !== this.currentVideo()?.id) return;
+    if (navigator.onLine === false) {
+      this.wasOffline = true;
+      return;
+    }
 
     const currentVideo = this.currentVideo();
 
@@ -1116,8 +1225,8 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
         this.skipToNextVideo(currentVideo);
       }
     } else {
-      setTimeout(() => {
-        if (this.player && currentVideo) {
+      this.setNamedTimeout('playerRetry', () => {
+        if (this.player && currentVideo && this.currentVideo() === currentVideo && navigator.onLine !== false) {
           this.player.loadVideoById({
             videoId: currentVideo.id
           });
@@ -1170,14 +1279,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private loadNextVideoAfterRemoval(): void {
     this.loadAttempts = 0;
-    const nextVideo = this.currentVideo();
-
-    if (nextVideo && this.player) {
-      this.showCaptionMask();
-      this.player.loadVideoById({
-        videoId: nextVideo.id
-      });
-    }
+    this.showCaptionMask();
   }
 
   private async playNextVideo(): Promise<void> {
@@ -1193,16 +1295,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.clearTimeouts();
     this.overlaysStarted = false; // Reset for next video
     // isFirstVideo is already false at this point (set in effect)
+    this.showCaptionMask();
+    // The currentVideo effect owns loading. A late refill must never restart another channel.
     await this.queueService.nextVideo();
-
-    const video = this.currentVideo();
-    if (video && this.player) {
-      this.showCaptionMask();
-      // Load from beginning (no startSeconds parameter)
-      this.player.loadVideoById({
-        videoId: video.id
-      });
-    }
   }
 
   private startOverlayTimers(): void {

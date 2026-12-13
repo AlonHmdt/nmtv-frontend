@@ -1,3 +1,5 @@
+import { PlaybackWatch } from '../utils/playback-watch';
+
 interface Player {
   destroy(): void;
   getCurrentTime(): number;
@@ -10,7 +12,7 @@ interface Player {
   mute():void;
   unMute():void;
   playVideo(): void;
-  loadVideoById(id: string): void;
+  loadVideoById(id: string, startSeconds?: number): void;
 }
 interface Event {
   target: Player;
@@ -57,6 +59,9 @@ function loadApi(): Promise<Youtube> {
 }
 export class PartyPlayer {
   private player?: Player;
+  private readonly watch = new PlaybackWatch();
+  private started = false;
+  private offline = false;
   private key = 0;
   private play = 0;
   private id = '';
@@ -66,6 +71,8 @@ export class PartyPlayer {
   async load(container: HTMLElement, id: string, play: number, start = 0) {
     const key = ++this.key;
     this.play = play;
+    this.started = false;
+    this.watch.reset();
     this.id = id;
     this.retries = 0;
     if (this.player && this.ready) {
@@ -91,7 +98,10 @@ export class PartyPlayer {
         },
         onStateChange: ({ data, target }) => {
           if (target !== this.player || target.getVideoData()?.video_id !== this.id) return;
-          if (data === 1) this.report('playing', this.play, this.remaining());
+          if (data === 1) {
+            this.started = true;
+            this.report('playing', this.play, this.remaining());
+          }
           else if (data === 2 || data === 3) this.report('pause', this.play);
           else if (data === 0) this.report('ended', this.play);
         },
@@ -100,6 +110,10 @@ export class PartyPlayer {
         },
         onError: ({ data, target }) => {
           if (target !== this.player) return;
+          if (navigator.onLine === false) {
+            this.connectionLost();
+            return;
+          }
           const reportedId = target.getVideoData()?.video_id;
           if (reportedId && reportedId !== this.id) return;
           if (![100, 101, 150].includes(data) && this.retries++ === 0) target.loadVideoById(this.id);
@@ -108,6 +122,39 @@ export class PartyPlayer {
       },
     });
   }
+  connectionLost(): void {
+    this.offline = true;
+    this.watch.reset();
+  }
+
+  // Run only after a successful host poll. Room state, not a local queue, owns advancement.
+  checkProgress(play: number, suspended: boolean): void {
+    const player = this.player;
+    if (!this.ready || !player || this.play !== play || suspended || document.hidden ||
+        player.getVideoData()?.video_id !== this.id) {
+      this.watch.reset();
+      return;
+    }
+    const state = player.getPlayerState();
+    if (this.offline) {
+      this.offline = false;
+      if (state === 0) this.report('ended', play);
+      else if (state !== 1) player.playVideo();
+      return;
+    }
+    if (!this.started || (state !== 1 && state !== 3)) {
+      this.watch.reset();
+      return;
+    }
+
+    const position = player.getCurrentTime();
+    switch (this.watch.sample(position)) {
+      case 'resume': player.playVideo(); break;
+      case 'reload': player.loadVideoById(this.id, position); break;
+      case 'skip': this.report('skip', play); break;
+    }
+  }
+
   position() {
     return this.player?.getVideoData?.()?.video_id === this.id ? this.player.getCurrentTime() : 0;
   }
@@ -135,6 +182,8 @@ export class PartyPlayer {
   }
   dispose() {
     this.key++;
+    this.offline = false;
+    this.watch.reset();
     this.player?.destroy();
     this.player = undefined;
     this.ready = false;

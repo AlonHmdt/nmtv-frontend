@@ -1,5 +1,5 @@
 import { HelpersService } from '../../services/helpers.service';
-import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
 import { VideoPlayerComponent } from '../video-player/video-player.component';
 import { ChannelSelectorComponent } from '../channel-selector/channel-selector.component';
 import { PowerButtonComponent } from '../power-button/power-button.component';
@@ -44,6 +44,7 @@ type ReadyData = boolean | BackendReadyResponse;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HomeComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   private helpersService = inject(HelpersService);
   private queueService = inject(QueueService);
   private youtubeService = inject(YoutubeService);
@@ -63,12 +64,12 @@ export class HomeComponent implements OnInit {
       // Wait for backend to be ready with data first
       const backendReady = await this.waitForBackend();
 
-      if (backendReady) {
+      if (backendReady && !this.destroyRef.destroyed) {
         // Only load channel data after backend confirms it's ready
         // A channel in the link wins over the last selected channel
         const channel = this.shareLinkService.resolveLandingChannel(this.queueService.getLastSelectedChannel());
         await this.queueService.initializeQueue(channel, landing.videoId ?? undefined);
-        if (history.state?.partyResume) {
+        if (!this.destroyRef.destroyed && history.state?.partyResume) {
           history.replaceState({ ...history.state, partyResume: false }, '');
           this.onPowerOn();
         }
@@ -79,11 +80,11 @@ export class HomeComponent implements OnInit {
   }
 
   private async waitForBackend(): Promise<boolean> {
-    const maxRetries = 40; // Max 40 retries (about 120 seconds with 3 second intervals)
     let retries = 0;
 
-    while (retries < maxRetries) {
+    while (!this.destroyRef.destroyed) {
       const readyData: ReadyData = await this.youtubeService.checkBackendReady();
+      if (this.destroyRef.destroyed) return false;
       
       // Update progress based on cache size from backend
       if (readyData && typeof readyData === 'object') {
@@ -104,12 +105,20 @@ export class HomeComponent implements OnInit {
       }
 
       retries++;
-      // Wait 3 seconds before next retry
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      // Slow down after two minutes, but do not leave Power disabled after a long outage.
+      await new Promise<void>(resolve => {
+        const finish = () => {
+          window.clearTimeout(timer);
+          window.removeEventListener('online', finish);
+          unregister();
+          resolve();
+        };
+        const timer = window.setTimeout(finish, retries < 40 ? 3000 : 30000);
+        const unregister = this.destroyRef.onDestroy(finish);
+        window.addEventListener('online', finish);
+      });
     }
 
-    // Backend failed - keep isLoading true so button stays disabled
-    this.backendIsReady.set(false);
     return false;
   }
 

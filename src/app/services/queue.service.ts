@@ -1,3 +1,4 @@
+import { finalize, timeout } from 'rxjs';
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { VideoItem, Channel, VideoBlock } from '../models/video.model';
 import { YoutubeService } from './youtube.service';
@@ -23,6 +24,13 @@ interface SavedChannelState {
   providedIn: 'root'
 })
 export class QueueService {
+  private pendingBlocks = 0;
+
+  // A failed switch, exhausted queue or last unavailable clip can leave no current item.
+  async refillIfEmpty(): Promise<void> {
+    if (!this.currentVideo() && !this.pendingBlocks) await this.addMoreVideos();
+  }
+
   private youtubeService = inject(YoutubeService);
   private customPlaylistService = inject(CustomPlaylistService);
   private channelStateService = inject(ChannelStateService);
@@ -352,7 +360,7 @@ export class QueueService {
     // Fetch more when we have fewer than 6 videos left
     const remainingVideos = queue.length - this.currentIndexSignal();
     if (remainingVideos <= 6) {
-      await this.addMoreVideos();
+      await this.addMoreVideos().catch(() => { /* Retry on demand when the buffer runs out. */ });
     }
   }
 
@@ -494,9 +502,11 @@ export class QueueService {
         }
       }
 
-      // Use getNextVideos for both initial and subsequent loads
+      this.pendingBlocks++;
       this.youtubeService.getNextVideos(channel, excludeVideoIds, excludePlaylistIds, customPlaylistIds, preferCustom)
+        .pipe(timeout(12000), finalize(() => this.pendingBlocks--))
         .subscribe({
+          complete: () => resolve(),
           next: (block: VideoBlock) => {
 
             // Track this playlist as used

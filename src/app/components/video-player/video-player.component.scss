@@ -181,3 +181,15 @@
   8%, 85% { opacity: 1; }
   100% { opacity: 0; }
 }
+
+.reconnecting {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  color: #0f0;
+  background: #000;
+  font: 36px 'VT323', monospace;
+  pointer-events: none;
+}
