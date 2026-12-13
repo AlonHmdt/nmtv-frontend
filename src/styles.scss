@@ -20,6 +20,12 @@
 /* Import VCR OSD Mono font for authentic CRT display */
 @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
 
+/* NMTV supplies its own dark palette. Opt out of automatic darkening while
+   leaving accessibility overrides (forced colors) available. */
+:root {
+  color-scheme: only light;
+}
+
 /* Global MTV-Style Retro Design */
 
 * {
