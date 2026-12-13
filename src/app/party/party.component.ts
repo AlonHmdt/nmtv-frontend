@@ -1,3 +1,4 @@
+import { GuestExitComponent } from './guest-exit.component';
 import { PlaybackOverlayComponent } from '../components/playback-overlay/playback-overlay.component';
 import { toShareableChannel } from '../utils/share-link.utils';
 import {
@@ -31,7 +32,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
 
 @Component({
-  standalone: true, imports:[PlaybackOverlayComponent, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
+  standalone: true, imports:[GuestExitComponent, PlaybackOverlayComponent, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
   styleUrls: ['../../styles/_broadcast-brand.scss', './party.component.scss'],
@@ -103,6 +104,17 @@ export class PartyComponent implements OnInit, OnDestroy {
       await this.poll();
     }
   }
+  leaveAsGuest() {
+    if (this.host || !this.session) return;
+    // Forget auto-join, but retain the voter identity so rejoining cannot cast a second vote.
+    try {
+      const last = JSON.parse(localStorage.getItem('party.lastGuest') || 'null');
+      if (last?.code === this.session.code) localStorage.removeItem('party.lastGuest');
+    } catch { /* Storage may be unavailable. Navigation still disconnects this view. */ }
+    // ngOnDestroy sends the guest-only leave request and stops polling.
+    void this.router.navigateByUrl('/', { replaceUrl: true });
+  }
+
   @HostListener('window:pagehide')
   guestLeft() {
     const session=this.session;

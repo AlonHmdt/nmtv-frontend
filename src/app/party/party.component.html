@@ -157,6 +157,7 @@
             }
           </div>
           @if (!pwa.isStandalone() && installHint(); as hint) { <p class="install-hint" role="status">{{hint}}</p> }
+          <app-guest-exit (confirmed)="leaveAsGuest()" />
         </div>
       </section>
     }
