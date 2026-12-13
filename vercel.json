@@ -1,5 +1,5 @@
 {
-  "buildCommand": "target=build; if [ \"$PARTY_BETA\" = true ] || { [ \"$VERCEL_ENV\" = production ] && [ \"$PARTY_BETA\" != false ]; }; then target=build:beta; fi; remote=false; [ \"$REMOTE_ENABLED\" = true ] && remote=true; npm run $target -- --define=REMOTE_ENABLED=$remote",
+  "buildCommand": "sh vercel-build.sh",
   "outputDirectory": "dist/nmtv-music-channel/browser",
   "redirects": [
     {

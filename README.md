@@ -211,7 +211,7 @@ Local builds enable phone pairing by default. To test the same menu without pair
 run `npm run build:party -- --define=REMOTE_ENABLED=false`. Rebuild without the override
 to restore the local default.
 
-For a hosted build, set `REMOTE_ENABLED=true` in both Vercel and Render. Rebuild the
+To disable pairing, set `REMOTE_ENABLED=false` in both Vercel and Render. Rebuild the
 client and restart the backend after changing the setting. The client flag controls
 the pairing buttons and the handset route. The server flag controls WebSocket access.
-Both default to off for hosted production. No other menu controls require this flag.
+Vercel production and Render enable pairing by default. Vercel previews require opt-in. No other menu controls require this flag.
