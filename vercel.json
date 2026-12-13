@@ -1,5 +1,5 @@
 {
-  "buildCommand": "if [ \"$PARTY_BETA\" = true ] || { [ \"$VERCEL_ENV\" = production ] && [ \"$PARTY_BETA\" != false ]; }; then target=build:beta; else target=build; fi; remote=false; if [ \"$REMOTE_ENABLED\" = true ]; then remote=true; fi; npm run $target -- --define=REMOTE_ENABLED=$remote",
+  "buildCommand": "target=build; if [ \"$PARTY_BETA\" = true ] || { [ \"$VERCEL_ENV\" = production ] && [ \"$PARTY_BETA\" != false ]; }; then target=build:beta; fi; remote=false; [ \"$REMOTE_ENABLED\" = true ] && remote=true; npm run $target -- --define=REMOTE_ENABLED=$remote",
   "outputDirectory": "dist/nmtv-music-channel/browser",
   "redirects": [
     {
