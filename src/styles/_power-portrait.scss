@@ -1,0 +1,48 @@
+app-power-button .hint-pair { display: contents; }
+
+app-power-button .crt-off-screen .power-layout-wrapper.desktop-power {
+  .remote-body { gap: clamp(8px, 1.7vh, 15px); padding-block: clamp(10px, 2vh, 18px); }
+  .remote-header { padding-bottom: 10px; }
+  .keyboard-hints {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 0;
+    row-gap: 14px;
+  }
+  .hint-pair {
+    grid-column: span 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    &:nth-child(-n+2) { grid-column: span 3; }
+    > kbd { width: 62px; }
+  }
+  .hint-label { font-size: 10px; letter-spacing: .4px; text-align: center; }
+  .user-guide { padding-top: 12px; }
+}
+
+@media (orientation: portrait) {
+  app-power-button .power-layout-wrapper.handheld-or-tv {
+    margin-block: auto;
+    gap: 18px;
+    .remote-body { gap: 14px; padding-block: 18px; }
+    .remote-header { padding-bottom: 10px; }
+    .user-guide { padding-top: 12px; }
+    .hint-label { color: #bbb; text-align: center; }
+    &.tv-remote {
+      .remote-body { display: grid; grid-template-columns: 1fr 1fr; }
+      .remote-header { border: 0; box-shadow: none; padding: 0; }
+      .power-text, .user-guide { grid-column: 1/-1; text-align: center; }
+      .power-section { gap: 6px; }
+      @media (max-height: 680px) {
+        .support-button { flex-direction: row; gap: 8px; }
+        .support-text { max-width: 175px; }
+        .qr-code-small { width: 70px; height: 70px; }
+        .remote-body { padding-block: 10px; gap: 8px; }
+        .power-button { width: 78px; height: 78px; }
+      }
+      .phone-remote { margin-top: 10px; }
+    }
+  }
+}

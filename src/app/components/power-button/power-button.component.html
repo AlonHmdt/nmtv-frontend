@@ -84,19 +84,19 @@
         </div>
         } @else if (deviceType() === 'desktop' || tvLayout) {
         <div class="keyboard-hints">
-          <span class="hint-label">Channel</span>
+          <div class="hint-pair"><span class="hint-label">Channel</span>
           <span class="keys-inline">
             <kbd class="key-hint"><i class="bi bi-arrow-up" aria-label="Up"></i></kbd>
             <kbd class="key-hint"><i class="bi bi-arrow-down" aria-label="Down"></i></kbd>
-          </span>
-          <span class="hint-label">Volume</span>
+          </span></div>
+          <div class="hint-pair"><span class="hint-label">Volume</span>
           <span class="keys-inline">
             <kbd class="key-hint"><i class="bi bi-arrow-left" aria-label="Left"></i></kbd>
             <kbd class="key-hint"><i class="bi bi-arrow-right" aria-label="Right"></i></kbd>
-          </span>
-          <span class="hint-label">Toggle menu</span><kbd class="key-hint">SPACE</kbd>
-          <span class="hint-label">Navigate menu</span><kbd class="key-hint">ARROWS</kbd>
-          <span class="hint-label">Select</span><kbd class="key-hint">ENTER</kbd>
+          </span></div>
+          <div class="hint-pair"><span class="hint-label">Menu</span><kbd class="key-hint">SPACE</kbd></div>
+          <div class="hint-pair"><span class="hint-label">Navigate</span><kbd class="key-hint">ARROWS</kbd></div>
+          <div class="hint-pair"><span class="hint-label">Select</span><kbd class="key-hint">ENTER</kbd></div>
         </div>
         } @else if (deviceType() === 'mobile') {
         <div class="guide-item">
