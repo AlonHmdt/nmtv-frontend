@@ -18,7 +18,7 @@
 
       <div class="power-section">
         <div class="power-label">POWER</div>
-        <button class="power-button" aria-label="Power on" (click)="onPowerClick()" [disabled]="isLoading()">
+        <button #powerButton class="power-button" aria-label="Power on" (click)="onPowerClick()" [disabled]="isLoading()">
           <div class="button-inner">
             @if (isLoading()) {
             <svg class="spinner" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -102,6 +102,19 @@
         <div class="guide-item">
           <span class="hint-label">SWIPE UP/DOWN TO CHANGE CHANNEL</span>
         </div>
+        }
+        @if (showRemote()) {
+        <button #phoneRemote class="phone-remote" type="button" aria-haspopup="dialog" [disabled]="isLoading()"
+          [attr.aria-expanded]="remoteOpen()" (click)="remoteRequested.emit()">
+          <i class="bi bi-phone" aria-hidden="true"></i>
+          @if (remoteConnected()) {
+            Phone connected
+            <i class="bi bi-check-lg" aria-hidden="true"></i>
+          } @else {
+            Use your phone as a remote
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          }
+        </button>
         }
       </div>
     </div>

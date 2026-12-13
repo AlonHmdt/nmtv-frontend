@@ -1,4 +1,7 @@
+import { RemoteService } from '../../remote/remote.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, inject, signal, ViewChild, ChangeDetectionStrategy, output, input, computed, OnInit, OnDestroy, effect } from '@angular/core';
+import { PlaybackRemoteService } from '../../remote/playback-remote.service';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { YoutubeService } from '../../services/youtube.service';
@@ -38,6 +41,7 @@ declare global {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ChannelSelectorComponent implements OnInit, OnDestroy {
+  readonly phone = inject(RemoteService);
   readonly specialChannel = Channel.SPECIAL;
   readonly partyEnabled = environment.partyMode;
   private router = inject(Router);
@@ -95,7 +99,8 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
 
   currentChannel = this.queueService.currentChannel;
   oldTVEnabled = this.queueService.oldTVEnabled;
-  isFullscreen = signal(false);
+  private readonly playback = inject(PlaybackRemoteService);
+  isFullscreen = this.playback.fullscreen;
 
   // Umami tracking helper
   private track(eventName: string, eventData?: Record<string, any>): void {
@@ -133,13 +138,37 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
     return this.helpersService.isTV();
   }
 
+  @ViewChild(PartyIntroComponent) intro?: PartyIntroComponent;
+  readonly showPhone = this.phone.enabled && (this.isTV() || !navigator.maxTouchPoints);
+
+  openIntro() {
+    if (this.partyRemote() || !this.partyEnabled || this.modalState.isAnyModalOpen() || this.phone.pairingOpen()) return;
+    this.intro?.showModal();
+    this.phone.update({mode:'intro'});
+  }
+
+  closeIntro() {
+    if (this.phone.state().mode === 'intro') this.phone.update({mode:'remote'});
+  }
+
   constructor() {
-    // Listen for fullscreen changes
-    document.addEventListener('fullscreenchange', () => {
-      this.isFullscreen.set(!!document.fullscreenElement);
+    this.playback.allowed.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.isMenuOpen()) this.toggleMenu();
     });
-    document.addEventListener('webkitfullscreenchange', () => {
-      this.isFullscreen.set(!!(document as any).webkitFullscreenElement);
+    this.phone.commands.pipe(takeUntilDestroyed()).subscribe(({action}) => {
+      // A TV menu would cover the playback prompt and consume the user's Enter key.
+      if (this.isMenuOpen() && !this.phone.pairingOpen() &&
+          ['fullscreen', 'volumeUp', 'volumeDown', 'mute', 'partyIntro', 'partyStart'].includes(action)) {
+        this.videoPlayerControl.setMenuOpen(false);
+      }
+      if (this.partyRemote() || !this.partyEnabled) return;
+      if (action === 'partyIntro') this.openIntro();
+      if (this.phone.state().mode !== 'intro') return;
+      if (action === 'partyCancel') this.intro?.close();
+      if (action === 'partyEnter') {
+        this.intro?.close();
+        this.openParty();
+      }
     });
 
     // Update focusable elements when special channel visibility changes
@@ -197,6 +226,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   }
 
   private handleKeyPress(event: KeyboardEvent): void {
+    if (this.phone.pairingOpen() || event.defaultPrevented) return;
     const intro = document.querySelector<HTMLDialogElement>('dialog.party-intro[open]');
     if (intro) {
       if (isBackKey(event)) { event.preventDefault(); intro.close(); }
@@ -425,7 +455,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   }
 
   shouldShowFullScreen(): boolean {
-    return typeof document !== 'undefined' && !!(document.fullscreenEnabled || (document as any).webkitFullscreenEnabled);
+    return this.playback.canFullscreen();
   }
 
   toggleMenu(): void {
@@ -480,8 +510,8 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   turnOff(): void {
     this.track('Power Off');
 
-    // On Android TV, close the app completely
-    if (this.helpersService.isAndroidTV()) {
+    // Keep a paired APK awake on the power screen during standby.
+    if (this.helpersService.isAndroidTV() && !this.phone.paired()) {
       // Call Android native method to close app
       if ((window as any).AndroidInterface && (window as any).AndroidInterface.closeApp) {
         (window as any).AndroidInterface.closeApp();
@@ -494,16 +524,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-    // Exit fullscreen if active
-    if (document.fullscreenElement) {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      } else if ((document as any).webkitExitFullscreen) { /* Safari */
-        (document as any).webkitExitFullscreen();
-      } else if ((document as any).msExitFullscreen) { /* IE11 */
-        (document as any).msExitFullscreen();
-      }
-    }
+    void this.playback.exitFullscreen();
     this.powerOff.emit();
   }
 
@@ -515,31 +536,9 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   }
 
   toggleFullscreen(): void {
-    this.track('Fullscreen Toggled', { entering: !document.fullscreenElement });
-
-    if (!document.fullscreenElement) {
-      // Enter fullscreen
-      const elem = document.documentElement;
-      if (elem.requestFullscreen) {
-        elem.requestFullscreen();
-      } else if ((elem as any).webkitRequestFullscreen) { /* Safari */
-        (elem as any).webkitRequestFullscreen();
-      } else if ((elem as any).msRequestFullscreen) { /* IE11 */
-        (elem as any).msRequestFullscreen();
-      }
-    } else {
-      // Exit fullscreen
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      } else if ((document as any).webkitExitFullscreen) { /* Safari */
-        (document as any).webkitExitFullscreen();
-      } else if ((document as any).msExitFullscreen) { /* IE11 */
-        (document as any).msExitFullscreen();
-      }
-    }
+    this.track('Fullscreen Toggled', { entering: !this.isFullscreen() });
+    this.playback.toggleFullscreen();
   }
-
-
 
   installApp(): void {
     this.track('Install App Clicked');

@@ -4,6 +4,7 @@
   <div #screen class="screen" [hidden]="!host || !state() || state()?.phase==='lobby'"></div>
   @if (state(); as room) {
     @if (host) {
+      @if (phone.enabled && !panel()) { <app-playback-notice (resume)="resume($event)" /> }
       @if (room.phase !== 'lobby') {
         <app-playback-overlay [captionMask]="captionMask()" [showUnmuteMessage]="muted()"
           [showVolumeIndicator]="showVolume()" [volumeLevel]="volumeLevel()" />
@@ -20,7 +21,7 @@
           }
         </div>
         <div class="playlist-name-badge party-status">
-          <div>{{room.guests}} in the party</div>
+          <div>{{participants()}} in the party</div>
           @if (room.phase === 'open' && seconds() !== null) {
             <div class="vote-clock" role="timer">Voting closes in <strong>{{seconds()}}s</strong></div>
           }
@@ -43,7 +44,7 @@
             }
             <div class="room-code">ROOM <strong>{{room.code}}</strong></div>
             <div class="lobby-count">
-              <output class="guest-counter" aria-live="polite"><strong>{{room.guests}}</strong> in the party</output>
+              <output class="guest-counter" aria-live="polite"><strong>{{participants()}}</strong> in the party</output>
               @for (id of joinBursts(); track id; let i = $index) {
                 <span class="join-confetti" aria-hidden="true" [style.animation-delay.ms]="i * 100" (animationend)="finishJoinBurst(id)">🎉</span>
               }
@@ -100,12 +101,13 @@
         }
       }
     } @else {
-      <section class="guest-stage handset">
+      <app-rotate-phone />
+      <section appRemotePress class="guest-stage handset">
         <div class="guest-remote vintage-texture-bg">
           <header class="handset-head"><img src="/images/nmtv-logo-200.png" alt="NMTV"><h1>PARTY MODE</h1></header>
           <div class="remote-display" aria-live="polite">
             <div class="display-head"><span class="lamp"></span>{{room.phase==='lobby'?'CONNECTED':'ON AIR'}}<small>{{room.code}}</small></div>
-            @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{room.guests}} in the party</p> }
+            @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{participants()}} in the party</p> }
             @else if (room.result && room.phase === 'locked' && !room.now.bumper) {
               <div class="guest-result" role="status">
                 <p>{{room.result.tied ? '' : '🏆 '}}Coming up next</p>
@@ -134,7 +136,7 @@
             @if(room.vote!==null){<div class="receipt"><span aria-live="polite">✓ Vote counted</span><button (click)="vote(null)" [disabled]="busy()||room.phase!=='open'">Undo</button></div>}
           } @else if(room.phase==='stalled') {<p>Waiting for the host to resume playback.</p>}
           @for (genius of room.songInfo?.genius ? [room.songInfo!.genius!] : []; track genius.id) {
-            <details #lyrics class="song-lyrics" (toggle)="lyrics.open && trackLyrics(true)">
+            <details #lyrics appExpandLyrics class="song-lyrics" (toggle)="lyrics.open && trackLyrics(true)">
               <summary #lyricsSummary class="retro-button"><span aria-hidden="true" class="lyrics-icon">♫</span> Lyrics <small>via Genius</small></summary>
               @defer (on interaction(lyricsSummary)) {
                 <iframe [src]="lyricsFrame()" [title]="room.now.title + ' — lyrics on Genius'"
@@ -166,7 +168,7 @@
       <app-support-corner />
     </div>
   } @else if (!tuning()) {
-    <section class="guest-stage">
+    <section appRemotePress class="guest-stage">
       <div class="guest-remote vintage-texture-bg">
         <header class="handset-head"><img src="/images/nmtv-logo-200.png" alt="NMTV"><h1>PARTY MODE</h1></header>
         @if(host){

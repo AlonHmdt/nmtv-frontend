@@ -110,6 +110,27 @@ describe('PowerButtonComponent - supporter thank-you', () => {
     expect(fixture.nativeElement.querySelector('.support-buttons-row a')).toBeNull();
   });
 
+  it('offers pairing on a TV reporting touch support when the feature is enabled', async () => {
+    spyOnProperty(navigator, 'maxTouchPoints', 'get').and.returnValue(1);
+    const fixture = await render(null, 'androidtv');
+    const layout = fixture.nativeElement.querySelector('.tv-remote');
+    expect(layout).not.toBeNull();
+    expect(layout.querySelector('.android-tv-hints')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.phone-remote')).toBeNull();
+    fixture.componentRef.setInput('remoteEnabled', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tv-remote')).toBe(layout);
+    expect(fixture.nativeElement.querySelector('.phone-remote')).not.toBeNull();
+  });
+
+  it('hides pairing on a touch desktop', async () => {
+    spyOnProperty(navigator, 'maxTouchPoints', 'get').and.returnValue(5);
+    const fixture = await render(null, 'desktop');
+    fixture.componentRef.setInput('remoteEnabled', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.phone-remote')).toBeNull();
+  });
+
   it('shows the donation banner on a touch device', async () => {
     const fixture = await render({ name: 'Dana' }, 'mobile');
 

@@ -1,5 +1,14 @@
+import { RemotePress } from '../remote/remote-press';
+import { ExpandLyrics } from '../remote/expand-lyrics';
 import { GuestExitComponent } from './guest-exit.component';
 import { PlaybackOverlayComponent } from '../components/playback-overlay/playback-overlay.component';
+import { PlaybackNoticeComponent } from '../components/video-player/playback-notice.component';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PlaybackRemoteService } from '../remote/playback-remote.service';
+import { RemoteAction } from '../remote/protocol';
+import { RemoteService } from '../remote/remote.service';
+import { RotatePhone } from '../remote/rotate-phone';
+import { environment } from '../../environments/environment';
 import { toShareableChannel } from '../utils/share-link.utils';
 import {
   Component,
@@ -12,6 +21,7 @@ import {
   OnDestroy,
   OnInit,
   signal,
+  untracked,
   ViewChild,
 } from '@angular/core';
 import { ShareCornerComponent } from '../components/share-corner/share-corner.component';
@@ -30,9 +40,10 @@ import { PartyPlayer } from './party-player';
 import { DomSanitizer } from '@angular/platform-browser';
 
 const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
+type ExitAction = Extract<RemoteAction, 'partyEnd' | 'powerOff' | 'watch'>;
 
 @Component({
-  standalone: true, imports:[GuestExitComponent, PlaybackOverlayComponent, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
+  standalone: true, imports:[RemotePress, ExpandLyrics, GuestExitComponent, PlaybackOverlayComponent, PlaybackNoticeComponent, RotatePhone, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
   styleUrls: ['../../styles/_broadcast-brand.scss', './party.component.scss'],
@@ -46,6 +57,8 @@ export class PartyComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private modalState = inject(ModalStateService);
   readonly host = this.route.snapshot.data['host'] === true;
+  readonly phone = inject(RemoteService);
+  private readonly playback = inject(PlaybackRemoteService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly geniusId = computed(() => this.state()?.songInfo?.genius?.id);
   readonly lyricsFrame = computed(() => {
@@ -56,6 +69,16 @@ export class PartyComponent implements OnInit, OnDestroy {
   });
   @ViewChild('screen', { static: true }) screen!: ElementRef<HTMLElement>;
   state = signal<RoomState | null>(null);
+  readonly participants = computed(() => {
+    const room = this.state();
+    if (!room) return 0;
+    if (!this.host) return room.participants ?? room.guests;
+    return room.guests + Number(this.hostRemoteConnected());
+  });
+
+  private hostRemoteConnected() {
+    return this.host && this.phone.enabled && this.phone.paired() && this.phone.online();
+  }
   notice = signal('');
   readonly joinBursts = signal<number[]>([]);
   finishJoinBurst(id: number) {
@@ -80,6 +103,8 @@ export class PartyComponent implements OnInit, OnDestroy {
   readonly showVolume = signal(false);
   private maskTimer?: number;
   private volumeTimer?: number;
+  private audioTimer?: number;
+  private userMuted = false;
   readonly pwa = inject(PwaService);
   installHint = signal('');
   async installApp() {
@@ -148,6 +173,8 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
   @ViewChild('snow',{static:true}) canvas!:ElementRef<HTMLCanvasElement>;
   private session?: Session;
+  private pendingExit?: ExitAction;
+  private startWhenReady = false;
   async tune() {
     if (this.busy() || this.tuning()) return;
     this.tuning.set(true);
@@ -185,9 +212,51 @@ export class PartyComponent implements OnInit, OnDestroy {
   private events: Promise<void> = Promise.resolve();
   private exitDecision?: (ok: boolean) => void;
   private returnFocus?: HTMLElement;
-  private player = new PartyPlayer((action, play, remaining) => this.sendEvent(action, play, remaining));
+  private player = new PartyPlayer((action, play, remaining) => {
+    // Only the iframe can confirm playback. Polling also sends "playing" to repair deadlines.
+    if (action === 'playing' && this.active && play === this.mediaPlay) {
+      this.playbackRecovery.set(false);
+      this.playback.dismissNotice('play');
+      this.checkAudio();
+    }
+    this.sendEvent(action, play, remaining);
+  });
 
   constructor() {
+    if (this.host && this.phone.enabled) {
+      this.phone.commands.pipe(takeUntilDestroyed()).subscribe(({action, value}) => this.handleCommand(action, value));
+      effect(() => {
+        const room = this.state();
+        const clip = room?.now;
+        const options = (room?.options ?? []).slice(0, 2).map(title => title.slice(0, 160));
+        const participants = this.participants();
+        const muted = this.muted();
+        const volume = this.volumeLevel();
+        const invite = this.invite()?.url ?? '';
+        const lyrics = room?.songInfo?.genius?.url ?? '';
+        untracked(() => this.phone.update({
+          off: false,
+          mode: !room || room.phase === 'lobby' ? 'lobby' : 'party',
+          partyEnabled: environment.partyMode,
+          device: this.isAndroidTv ? 'apk' : this.helpers.isTvBrowser() ? 'tv' : 'desktop',
+          participants,
+          roomCode: room?.code ?? '',
+          invite,
+          title: clip?.bumper ? '' : clip?.title.slice(0, 200) ?? '',
+          videoId: clip?.bumper ? '' : clip?.id ?? '',
+          lyrics: !clip?.bumper && /^https:\/\/genius\.com\/[^/?#]+-lyrics$/.test(lyrics) ? lyrics : '',
+          shuffled: room?.phase !== 'open' || room.shaken,
+          ballot: this.hostBallot(room),
+          vote: room?.vote ?? null,
+          options, muted, volume,
+        }));
+      });
+      effect(() => {
+        if (this.phone.paired() && this.playbackRecovery()) {
+          untracked(() => this.playback.requestNotice('play'));
+        }
+      });
+    }
     effect(onCleanup => {
       if (this.tuning() || !this.vcrActive()) return;
       const canvas = this.vcrCanvas()?.nativeElement;
@@ -196,6 +265,63 @@ export class PartyComponent implements OnInit, OnDestroy {
       vcr.start();
       onCleanup(() => vcr.destroy());
     });
+  }
+
+  private hostBallot(room: RoomState | null): string {
+    return room?.hostVoting && room.phase === 'open' && room.options.length === 2
+      ? `${room.code}:${room.round}:${room.voteVersion}` : '';
+  }
+
+  private handleCommand(action: RemoteAction, value?: string) {
+    if (!this.active || !this.phone.paired() || this.phone.state().off) return;
+    const room = this.state();
+    switch (action) {
+      case 'partyVote': {
+        const ballot = this.hostBallot(room);
+        if (!ballot || !value?.startsWith(ballot + ':')) return;
+        const pick = value.slice(ballot.length + 1);
+        if (pick === '0' || pick === '1' || pick === 'x') void this.vote(pick === 'x' ? null : Number(pick));
+        break;
+      }
+      case 'partyStart':
+        if (!room && this.busy()) this.startWhenReady = true;
+        if (room?.phase === 'lobby') {
+          if (this.panel() === 'refresh') this.closePanel();
+          this.sendEvent('begin');
+        }
+        break;
+      case 'partyShuffle':
+        if (room?.phase === 'open' && !room.shaken) this.sendEvent('shake');
+        break;
+      case 'volumeUp':
+      case 'volumeDown':
+        this.adjustVolume(action === 'volumeUp' ? 5 : -5);
+        if (this.muted()) this.setMuted(false);
+        break;
+      case 'mute':
+        this.setMuted(!this.muted());
+        break;
+      case 'partyEnd':
+      case 'powerOff':
+      case 'watch':
+        if (this.busy()) this.pendingExit = action;
+        else void this.leaveFromPhone(action);
+        break;
+    }
+  }
+
+  private async leaveFromPhone(action: ExitAction) {
+    // The handset already confirmed. Close the room before navigating, so the
+    // route guard won't prompt again or permit a failed DELETE to strand guests.
+    if (this.exitDecision) await this.confirmExit(false);
+    if (this.session) await this.confirmExit(true);
+    if (this.session || !this.active) return;
+    const resume = action === 'partyEnd';
+    const left = await this.router.navigateByUrl('/', {state: {partyResume: resume}});
+    if (left && !resume) {
+      void this.playback.exitFullscreen();
+      if (action === 'watch') this.phone.disconnect();
+    }
   }
 
   private joinOnVisibility = false;
@@ -307,6 +433,13 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.failed(error);
     } finally {
       this.busy.set(false);
+      if (this.host && this.active) {
+        const exit = this.pendingExit;
+        this.pendingExit = undefined;
+        if (exit) await this.leaveFromPhone(exit);
+        else if (this.startWhenReady && this.state()?.phase === 'lobby') this.sendEvent('begin');
+        this.startWhenReady = false;
+      }
     }
   }
 
@@ -318,7 +451,8 @@ export class PartyComponent implements OnInit, OnDestroy {
       const state = await request<RoomState>(code + '/state', 'GET', undefined, saved);
       this.apply(state);
     } else {
-      const reply = await request<Welcome>(this.host ? 'rooms' : code + '/join', 'POST', {});
+      const reply = await request<Welcome>(this.host ? 'rooms' : code + '/join', 'POST',
+        this.hostRemoteConnected() ? {hostRemote: true} : {});
       if (!this.host) localStorage.setItem('party.member.' + code, reply.token);
       if (!this.active) {
         if (!this.host) void request(code + '/leave', 'POST', {}, reply.token, true).catch(() => {});
@@ -373,6 +507,9 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.maskTimer = undefined;
       this.captionMask.set(true);
       this.mediaPlay = next.play;
+      clearTimeout(this.audioTimer);
+      this.playback.dismissNotice('play');
+      this.playback.dismissNotice('sound');
       this.playbackRecovery.set(false);
       let seconds = 0;
       try {
@@ -421,7 +558,10 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
     if (this.session) localStorage.removeItem('party.member.' + this.session.code);
     clearTimeout(this.volumeTimer);
+    clearTimeout(this.audioTimer);
+    if (this.host) this.playback.dismissNotice();
     clearTimeout(this.maskTimer);
+    this.userMuted = false;
     this.muted.set(false);
     this.volumeLevel.set(100);
     this.showVolume.set(false);
@@ -442,7 +582,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (!session || this.fetching) return;
     this.fetching = true;
     try {
-      const state = await request<RoomState>(session.code + '/state', 'GET', undefined, session.token);
+      const state = await request<RoomState>(session.code + '/state', 'GET', undefined, session.token, false, this.hostRemoteConnected());
       if (this.session === session) {
         if (this.notice() === this.pollErrorMessage || (this.host && this.notice() === ROOM_TIMEOUT)) this.notice.set('');
         this.pollErrorMessage = undefined;
@@ -468,13 +608,13 @@ export class PartyComponent implements OnInit, OnDestroy {
   async vote(choice: number | null) {
     const state = this.state(),
       session = this.session;
-    if (this.host || !state || state.canVote === false || !session || this.busy()) return;
+    if (!state || !session || this.busy() || (this.host ? !this.hostBallot(state) : state.canVote === false)) return;
     this.busy.set(true);
     this.notice.set('');
     try {
       this.apply(
         await request<RoomState>(
-          session.code + '/vote',
+          session.code + (this.host ? '/host-vote' : '/vote'),
           'PUT',
           {
             round: state.round,
@@ -490,6 +630,11 @@ export class PartyComponent implements OnInit, OnDestroy {
       await this.poll();
     } finally {
       this.busy.set(false);
+      if (this.host && this.active && this.pendingExit) {
+        const exit = this.pendingExit;
+        this.pendingExit = undefined;
+        await this.leaveFromPhone(exit);
+      }
     }
   }
   sendEvent(action: string, play = this.state()?.play, remaining?: number) {
@@ -525,7 +670,6 @@ export class PartyComponent implements OnInit, OnDestroy {
             if (this.notice() === message) this.notice.set('');
           }, 4000);
         } else if (action === 'playing') {
-          this.playbackRecovery.set(false);
           if (this.notice() !== 'Fresh mix. Vote on the new pair.') this.notice.set('');
         }
       } catch (error) {
@@ -535,18 +679,40 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
   toggleMute() {
     if (this.helpers.isTvBrowser()) return;
-    const muted = this.player.toggleMute();
-    if (muted !== undefined) this.muted.set(muted);
+    this.setMuted(!this.muted());
+  }
+  private setMuted(muted: boolean) {
+    this.userMuted = muted;
+    this.player.setMuted(muted);
+    this.muted.set(muted);
+    this.checkAudio();
+  }
+  private checkAudio() {
+    clearTimeout(this.audioTimer);
+    // IFrame API audio commands complete asynchronously.
+    this.audioTimer = window.setTimeout(() => {
+      const audio = this.player.playbackState();
+      if (!audio?.playing) return;
+      if (Number.isFinite(audio.volume) && audio.volume >= 0 && audio.volume <= 100) {
+        this.volumeLevel.set(audio.volume);
+      }
+      this.muted.set(audio.muted);
+      if (!audio.muted) this.playback.dismissNotice('sound');
+      else if (!this.userMuted && this.phone.paired()) this.playback.requestNotice('sound');
+    }, 900);
   }
   adjustVolume(step: number) {
-    const level = this.player.volume(step);
-    if (level === undefined) return;
+    const level = Math.max(0, Math.min(100, this.volumeLevel() + step));
+    this.player.setVolume(level);
     this.volumeLevel.set(level);
+    this.checkAudio();
     this.showVolume.set(true);
     clearTimeout(this.volumeTimer);
     this.volumeTimer = window.setTimeout(() => this.showVolume.set(false), 2000);
   }
-  resume() {
+  resume(notice: 'play' | 'sound' = 'play') {
+    if (notice === 'sound' || !this.userMuted) this.setMuted(false);
+    if (notice === 'sound') return;
     const state = this.state();
     if (!this.player.resume() && state?.now.id) {
       void this.player
@@ -673,6 +839,13 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
   }
   ngOnDestroy() {
+    if (this.host && this.phone.enabled) {
+      this.playback.dismissNotice();
+      this.phone.update({
+        mode: 'remote', participants: 0, roomCode: '', invite: '', options: [], shuffled: false, ballot: '', vote: null,
+        title: '', videoId: '', lyrics: '',
+      });
+    }
     this.guestLeft();
     this.stopTuning();
     this.remote.setMenuOpen(false);
@@ -681,6 +854,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     clearTimeout(this.countdownTimer);
     clearTimeout(this.noticeTimer);
     clearTimeout(this.volumeTimer);
+    clearTimeout(this.audioTimer);
     clearTimeout(this.maskTimer);
     clearTimeout(this.lockTimer);
     this.player.dispose();

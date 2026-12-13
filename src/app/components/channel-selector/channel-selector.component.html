@@ -59,6 +59,7 @@
             }
           </div>
           <div class="menu-actions party-display-actions">
+            <ng-container *ngTemplateOutlet="phoneKey" />
             <ng-container *ngTemplateOutlet="aboutAction" />
             <ng-container *ngTemplateOutlet="displaySettings" />
           </div>
@@ -84,13 +85,14 @@
           </button>
         }
         @if (partyEnabled) {
-          <button class="party-mode-key retro-button" (click)="intro.showModal()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
+          <button class="party-mode-key retro-button" (click)="openIntro()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
             <span aria-hidden="true">🎉</span> Party Mode
           </button>
         }
       </div>
     }
     <div class="menu-actions">
+      <ng-container *ngTemplateOutlet="phoneKey" />
       <button class="settings-button retro-button" (click)="openSettings()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
         <i class="bi bi-tools settings-icon" aria-hidden="true"></i>
         <span class="settings-text">Mix Master</span>
@@ -104,6 +106,15 @@
     }
     <ng-container *ngTemplateOutlet="remoteActions" />
   </div>
+
+  <ng-template #phoneKey>
+    @if (showPhone) {
+      <button class="retro-button phone-key" [class.lit]="phone.paired()" aria-haspopup="dialog"
+        [attr.tabindex]="isMenuOpen() ? 0 : -1" (click)="phone.openPairing()">
+        <i class="bi bi-phone" aria-hidden="true"></i><span>Phone Remote</span>
+      </button>
+    }
+  </ng-template>
 
   <ng-template #aboutAction>
       <button class="about-button retro-button" (click)="openAbout()" [attr.tabindex]="isMenuOpen() ? 0 : -1">
@@ -162,7 +173,7 @@
       }
   </ng-template>
 
-  <app-party-intro #intro (enter)="openParty()" />
+  <app-party-intro #intro (dismissed)="closeIntro()" (enter)="openParty()" />
   <!-- Modals -->
   <app-settings-modal></app-settings-modal>
   <app-about-modal></app-about-modal>

@@ -1,4 +1,7 @@
-<app-power-button [isLoading]="isLoading()" [loadingProgress]="loadingProgress()" [isPoweredOn]="isPoweredOn()" [backendIsReady]="backendIsReady()" (powerOn)="onPowerOn()" />
+<app-power-button [isLoading]="isLoading()" [loadingProgress]="loadingProgress()"
+  [isPoweredOn]="isPoweredOn()" [backendIsReady]="backendIsReady()" (powerOn)="onPowerOn()"
+  [remoteEnabled]="remote.enabled" [remoteOpen]="remote.pairingOpen()" [remoteConnected]="remote.paired()"
+  (remoteRequested)="remote.openPairing()" />
 
 @if (isPoweredOn()) {
 <app-video-player #player [isChannelSelectorOpen]="isChannelSelectorOpen()" />

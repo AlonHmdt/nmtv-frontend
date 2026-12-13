@@ -203,3 +203,15 @@ useMockData: false  // Makes real API calls (uses quota)
 - ✅ Perfect for development and testing
 
 See **PRODUCTION_GUIDE.md** for deployment strategies and quota solutions.
+
+### Phone remote feature flag
+
+The TV menu design and the Party Mode setting are independent of the phone remote.
+Local builds enable phone pairing by default. To test the same menu without pairing,
+run `npm run build:party -- --define=REMOTE_ENABLED=false`. Rebuild without the override
+to restore the local default.
+
+For a hosted build, set `REMOTE_ENABLED=true` in both Vercel and Render. Rebuild the
+client and restart the backend after changing the setting. The client flag controls
+the pairing buttons and the handset route. The server flag controls WebSocket access.
+Both default to off for hosted production. No other menu controls require this flag.

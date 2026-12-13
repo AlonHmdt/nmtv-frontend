@@ -1,4 +1,4 @@
-import { Component, output, input, ChangeDetectionStrategy, signal, effect, untracked, inject, computed } from '@angular/core';
+import { Component, output, input, ChangeDetectionStrategy, ViewChild, ElementRef, signal, effect, untracked, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HelpersService } from '../../services/helpers.service';
 import { ShareLinkService } from '../../services/share-link.service';
@@ -34,6 +34,12 @@ export class PowerButtonComponent {
   isPoweredOn = input<boolean>(false);
   backendIsReady = input<boolean>(false);
   powerOn = output<void>();
+  remoteEnabled = input(false);
+  remoteOpen = input(false);
+  remoteConnected = input(false);
+  remoteRequested = output<void>();
+  @ViewChild('phoneRemote') private phoneRemote?: ElementRef<HTMLButtonElement>;
+  @ViewChild('powerButton') private powerButton?: ElementRef<HTMLButtonElement>;
 
   // Local state for animation
   showLoadingContent = signal(false); // Start as false, will be set based on isLoading
@@ -41,9 +47,11 @@ export class PowerButtonComponent {
 
   // Device type detection as signal for proper change detection
   protected readonly deviceType = signal<'androidtv' | 'desktop' | 'mobile'>('desktop');
-
-  protected readonly tvLayout: boolean;
   protected readonly desktopLayout: boolean;
+  protected readonly tvLayout: boolean;
+  protected readonly showRemote = computed(() => this.remoteEnabled() &&
+    (this.tvLayout ||
+      (this.deviceType() === 'desktop' && !navigator.maxTouchPoints)));
 
   constructor() {
     // Set device type detection immediately
@@ -98,7 +106,29 @@ export class PowerButtonComponent {
   }
 
   handleEnterKey = (event: KeyboardEvent) => {
-    if (!event.defaultPrevented && (event.key === 'Enter' || event.code === 'Enter' || event.keyCode === 13)) {
+    if (this.remoteOpen() || this.isPoweredOn() || event.defaultPrevented) return;
+    const remote = this.phoneRemote?.nativeElement;
+    if (remote) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        remote.focus();
+        return;
+      }
+      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        this.powerButton?.nativeElement.focus();
+        return;
+      }
+      // Android TV dispatches Select on document instead of the focused button.
+      if (event.target === document && event.key === 'Enter' && document.activeElement === remote) {
+        event.preventDefault();
+        remote.click();
+        return;
+      }
+      // Leave Enter to the focused button or link, including the donation link.
+      if (event.target instanceof Element && event.target.closest('button, a')) return;
+    }
+    if (event.key === 'Enter' || event.code === 'Enter' || event.keyCode === 13) {
       this.onPowerClick();
     }
   };

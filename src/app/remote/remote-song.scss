@@ -1,0 +1,41 @@
+.remote-display {
+  background:#b8c5a2; color:#232c1a; padding:9px 13px;
+  border:4px solid #10120e; border-radius:8px; box-shadow:inset 2px 3px 8px #2d342a77;
+  h2 {font-size:16px; line-height:1.25; margin:5px 0 0; overflow-wrap:anywhere;}
+  h2 span {font-size:11px; font-weight:500; white-space:nowrap;}
+}
+.display-head {display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.08em}
+.display-head small {margin-left:auto;color:inherit;}
+.lamp {width:6px;height:6px;background:currentColor;border-radius:50%}
+.song-lyrics {min-width:0}
+.song-lyrics summary {box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:clamp(40px,6dvh,52px);padding:6px 14px;cursor:pointer;font-size:14px;color:#fff;border-color:#777;text-align:left}
+.song-lyrics summary::-webkit-details-marker {display:none}
+.song-lyrics summary::after {content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.song-lyrics[open] summary::after {transform:rotate(225deg)}
+.song-lyrics[open] summary {margin-bottom:8px}
+.song-lyrics summary:focus-visible {outline:2px solid #ffd166;outline-offset:3px}
+.lyrics-icon {font-size:20px;color:#badca5}
+.song-lyrics small {margin-left:auto;font-size:11px;font-weight:normal}
+.playing {
+  .guests strong {font-size:12px; letter-spacing:0; color:#ddd;}
+  .party {padding-block:clamp(6px,4dvh - 22px,12px);}
+}
+.host-actions {
+  display:grid; width:100%; gap:var(--gap);
+  button {font-size:10px; color:#ded9c8; min-height:clamp(40px,6.6dvh,58px); padding:3px; line-height:1.2; border-radius:12px; flex-direction:column; gap:3px;}
+  i {font-size:16px;}
+}
+@media(max-height:740px) {
+  .remote-display {padding:6px 10px; h2 {font-size:15px; margin-top:3px;}}
+  .playing {
+    .party {gap:6px;padding:7px 10px;}
+    .guests {padding-bottom:5px;}
+    .option b {font-size:16px;}
+  }
+  .host-actions button {font-size:9px;gap:1px;}
+}
+@media(max-height:610px) {
+  .host-actions {grid-template-rows:repeat(2,40px);}
+  .song-lyrics summary {min-height:38px;}
+}
+.song-lyrics small {text-transform:none;letter-spacing:normal;}

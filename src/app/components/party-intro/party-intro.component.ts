@@ -8,6 +8,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, output, viewChild } fro
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PartyIntroComponent {
+  readonly dismissed = output<void>();
+  close() { this.dialog().nativeElement.close(); }
   readonly enter = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 

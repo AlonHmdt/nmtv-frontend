@@ -1,8 +1,8 @@
 <div class="video-player-container">
   <div id="youtube-player"></div>
 
-  <app-playback-overlay [captionMask]="captionMask()" [showUnmuteMessage]="showUnmuteMessage()"
-    [showVolumeIndicator]="showVolumeIndicator()" [volumeLevel]="volumeLevel()" />
+  <app-playback-overlay [captionMask]="captionMask()" [showUnmuteMessage]="isUserMuted() || (showUnmuteMessage() && !remote.paired())"
+    [showVolumeIndicator]="showVolumeIndicator() && !remoteNotice()" [volumeLevel]="volumeLevel()" />
 
   <!-- Old TV Effect Canvas -->
   <canvas #staticCanvas class="tv-static-canvas" [class.channel-switch]="showChannelSwitchStatic()"
@@ -84,8 +84,8 @@
   </div>
   }
 
-  <!-- "Special event is on" notice, shown for a few seconds after each power-on -->
-  @if (showSpecialEventNotice()) {
+  <app-playback-notice (resume)="resumeFromNotice($event)" />
+  @if (showSpecialEventNotice() && !remoteNotice()) {
   <div class="special-event-notice" role="status">
     {{ specialEventBadge() }} {{ specialEventLabel() }} special is on · {{ specialEventNoticeHint }}
   </div>

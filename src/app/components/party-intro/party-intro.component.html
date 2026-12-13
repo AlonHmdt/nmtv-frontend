@@ -1,4 +1,4 @@
-<dialog #dialog class="party-intro vintage-texture-bg" aria-labelledby="party-intro-title" aria-describedby="party-intro-description party-host-actions party-beta-warning">
+<dialog #dialog (close)="dismissed.emit()" class="party-intro vintage-texture-bg" aria-labelledby="party-intro-title" aria-describedby="party-intro-description party-host-actions party-beta-warning">
     <div class="party-intro-head">
       <img src="/images/nmtv-logo-200.png" width="58" alt="NMTV">
       <span class="party-beta"><i aria-hidden="true"></i> Beta</span>

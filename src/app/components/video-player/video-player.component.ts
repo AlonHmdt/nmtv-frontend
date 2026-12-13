@@ -1,5 +1,10 @@
 import { PlaybackOverlayComponent } from '../playback-overlay/playback-overlay.component';
 import { Component, OnInit, OnDestroy, AfterViewInit, inject, signal, effect, ChangeDetectionStrategy, ViewChild, ElementRef, computed, untracked, input, NgZone } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PlaybackNoticeComponent } from './playback-notice.component';
+import { PlaybackRemoteService } from '../../remote/playback-remote.service';
+import { RemoteService } from '../../remote/remote.service';
+import { RemoteCommand } from '../../remote/protocol';
 import { CommonModule } from '@angular/common';
 import { QueueService } from '../../services/queue.service';
 import { YoutubeService } from '../../services/youtube.service';
@@ -20,7 +25,7 @@ const AUTO_FETCH_VIDEO_YEAR = false;
 @Component({
   selector: 'app-video-player',
   standalone: true,
-  imports: [CommonModule, PlaybackOverlayComponent],
+  imports: [CommonModule, PlaybackOverlayComponent, PlaybackNoticeComponent],
   templateUrl: './video-player.component.html',
   styleUrls: ['./video-player.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -34,6 +39,11 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   private customPlaylistService = inject(CustomPlaylistService);
   private modalState = inject(ModalStateService);
   private ngZone = inject(NgZone);
+  readonly remote = inject(RemoteService);
+  private readonly playback = inject(PlaybackRemoteService);
+  readonly remoteNotice = this.playback.notice;
+  private readonly soundBlocked = signal(false);
+  private playerReady = false;
 
 
   @ViewChild('staticCanvas') staticCanvas?: ElementRef<HTMLCanvasElement>;
@@ -149,6 +159,29 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   });
 
   constructor() {
+    if (this.remote.enabled) {
+      this.remote.commands.pipe(takeUntilDestroyed()).subscribe(command => this.onRemoteCommand(command));
+      this.playback.allowed.pipe(takeUntilDestroyed()).subscribe(() => {
+        if (!this.playerReady || this.videoPlayerControl.shouldPause()) return;
+        if (!this.showChannelSwitchStatic() && !this.isUserMuted()) this.trySound();
+        this.player.playVideo();
+      });
+      effect(() => {
+        const video = this.currentVideo();
+        const event = this.youtubeService.specialEventData();
+        const audio = { volume: this.volumeLevel(), muted: this.isUserMuted() || this.soundBlocked() };
+        const channel = this.currentChannel();
+        untracked(() => this.remote.update({
+          ...audio, channel, ...this.clipMetadata(video),
+          special: event?.enabled ? (event.label || 'Special').slice(0, 80) : '',
+          specialIcon: event?.enabled ? (event.icon1 || '⭐').slice(0, 32) : '',
+        }));
+      });
+      effect(() => {
+        if (this.remote.paired()) untracked(() => this.checkPlayback());
+      });
+    }
+
     // Once per power-on: when a special event is live, announce it for a few seconds
     effect(() => {
       if (!this.specialEventBadge() || this.specialEventNoticeShown) return;
@@ -172,7 +205,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
         if (!this.player) {
           this.initPlayer();
-        } else {
+        } else if (this.playerReady) {
           if (this.isFirstVideo) {
             // Read restored state only when actually loading (untracked to avoid dependency)
             const restored = untracked(() => this.restoredState());
@@ -231,9 +264,10 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
         this.helpersService.stopStaticSound();
 
         // Unmute the player now that the channel switch is complete, BUT only if user hasn't muted
-        if (this.player && !this.isAwaitingIOSUnmute && !this.isUserMuted()) {
+        if (this.playerReady && !this.isAwaitingIOSUnmute && !this.isUserMuted()) {
           this.player.unMute();
         }
+        untracked(() => this.checkPlayback());
       }
     });
 
@@ -373,6 +407,8 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.playerReady = false;
+    this.playback.dismissNotice();
     this.clearTimeouts();
     this.clearAllNamedTimeouts();
     this.stopPositionUpdates();
@@ -565,7 +601,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     this.clearChannelSwitchTimeouts();
 
     // Mute the player during channel switch to prevent audio bleed-through
-    if (this.player) {
+    if (this.playerReady) {
       this.player.mute();
     }
 
@@ -595,9 +631,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private adjustVolume(increase: boolean): void {
-    if (!this.player) {
-      return;
-    }
+    if (!this.playerReady && !this.remote.paired()) return;
 
     // Calculate new volume level
     const currentVolume = this.volumeLevel();
@@ -607,7 +641,10 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Update volume
     this.volumeLevel.set(newVolume);
-    this.player.setVolume(newVolume);
+    if (this.playerReady) {
+      this.player.setVolume(newVolume);
+      this.checkPlayback();
+    }
 
     // Show volume indicator
     this.showVolumeIndicatorWithTimeout();
@@ -623,22 +660,104 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     }, this.VOLUME_INDICATOR_DURATION);
   }
 
-  toggleMute(): void {
-    if (!this.player) return;
+  private clipMetadata(video?: VideoItem) {
+    if (!video || video.isBumper) return { title: '', videoId: '' };
+    const title = video.artist && video.song ? video.artist + ' - ' + video.song : video.title || video.song || '';
+    return { title: title.slice(0, 200), videoId: video.id };
+  }
 
-    if (this.player.isMuted()) {
-      // User is unmuting
-      this.player.unMute();
-      this.isAwaitingIOSUnmute = false; // Clear iOS wait flag
-      this.isUserMuted.set(false);
-      this.showUnmuteMessage.set(false);
-      // this.showVolumeIndicatorWithTimeout();
+  private onRemoteCommand({action, value}: RemoteCommand): void {
+    if (!this.remote.paired() || this.remote.state().off) return;
+    switch (action) {
+      case 'volumeUp':
+      case 'volumeDown':
+        this.adjustVolume(action === 'volumeUp');
+        if (this.isUserMuted() || this.soundBlocked()) this.trySound();
+        break;
+      case 'mute':
+        this.toggleMute();
+        break;
+      case 'channelUp':
+      case 'channelDown':
+      case 'tune': {
+        const channels = getNavigationChannels(!!this.youtubeService.specialEventData()?.enabled);
+        const current = this.videoPlayerControl.channelSwitchRequest()?.channel ?? this.currentChannel();
+        const index = channels.findIndex(ch => ch.id === current);
+        const next = action === 'tune' ? channels.find(ch => ch.id === value)
+          : channels[(Math.max(0, index) + (action === 'channelUp' ? 1 : -1) + channels.length) % channels.length];
+        if (next && current !== next.id) {
+          this.videoPlayerControl.setMenuOpen(false);
+          this.videoPlayerControl.requestChannelSwitch(next.id);
+        }
+        break;
+      }
+    }
+  }
+
+  toggleMute(): void {
+    if (!this.playerReady && !this.remote.paired()) return;
+    if (this.isUserMuted() || this.soundBlocked() || this.isAwaitingIOSUnmute ||
+        (this.playerReady && !this.showChannelSwitchStatic() && this.player.isMuted())) {
+      this.trySound();
     } else {
-      // User is muting
-      this.player.mute();
+      if (this.playerReady) this.player.mute();
       this.isUserMuted.set(true);
       this.showUnmuteMessage.set(true);
-      this.helpersService.stopStaticSound(); // Stop any SFX immediately
+      this.helpersService.stopStaticSound();
+    }
+  }
+
+  private trySound(): void {
+    this.isAwaitingIOSUnmute = false;
+    this.isUserMuted.set(false);
+    this.showUnmuteMessage.set(false);
+    this.soundBlocked.set(false);
+    if (this.playerReady && !this.showChannelSwitchStatic()) {
+      this.player.unMute();
+      this.checkPlayback();
+    }
+  }
+
+  resumeFromNotice(notice: 'play' | 'sound'): void {
+    if (!this.playerReady || this.videoPlayerControl.shouldPause()) return;
+    if (!this.isUserMuted()) this.trySound();
+    if (notice === 'play') this.player.playVideo();
+    this.checkPlayback();
+  }
+
+  // The iframe confirms mute/volume asynchronously. Intentional silence during
+  // the channel static, a modal pause and ordinary buffering need no TV prompt.
+  private checkPlayback(): void {
+    if (!this.remote.paired() || !this.playerReady) return;
+    this.setNamedTimeout('verifyPlayback', () => {
+      if (!this.remote.paired() || this.videoPlayerControl.shouldPause() || this.showChannelSwitchStatic()) return;
+      const state = this.player.getPlayerState();
+      const volume = this.player.getVolume?.();
+      if (Number.isFinite(volume) && volume >= 0 && volume <= 100) this.volumeLevel.set(volume);
+      if (state === YT.PlayerState.PLAYING) {
+        this.playback.dismissNotice('play');
+        if (this.isUserMuted()) return;
+        const blocked = this.player.isMuted();
+        if (blocked && !this.soundBlocked()) this.playback.requestNotice('sound');
+        this.soundBlocked.set(blocked);
+        if (!blocked) this.playback.dismissNotice('sound');
+      } else if (state === YT.PlayerState.PAUSED || state === YT.PlayerState.CUED || state === YT.PlayerState.UNSTARTED) {
+        this.playback.requestNotice('play');
+      }
+    }, 900);
+  }
+
+  private onAutoplayBlocked(player: any): void {
+    if (player !== this.player || !this.remote.paired() || this.videoPlayerControl.shouldPause()) return;
+    if (player.getPlayerState() === YT.PlayerState.PLAYING) {
+      this.checkPlayback();
+    } else if (!player.isMuted() && !this.isUserMuted()) {
+      // Some browsers allow a silent start even when audible playback is blocked.
+      player.mute();
+      player.playVideo();
+      this.checkPlayback();
+    } else {
+      this.playback.requestNotice('play');
     }
   }
 
@@ -684,11 +803,6 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
       this.player = null;
     }
 
-    const video = this.currentVideo();
-    if (!video) {
-      return;
-    }
-
     // Ensure YT API is actually ready
     if (!(window as any).YT || !(window as any).YT.Player) {
       return;
@@ -696,6 +810,8 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Ensure container element exists in DOM - use requestAnimationFrame for proper timing
     requestAnimationFrame(() => {
+      const video = this.currentVideo();
+      if (!video || this.player) return;
       const playerElement = document.getElementById('youtube-player');
       if (!playerElement) {
         // Retry after next frame if element not found
@@ -754,8 +870,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
             start: startSeconds,
           },
           events: {
-            onReady: (event: any) => this.ngZone.run(() => this.onPlayerReady(event)),
+            onReady: (event: any) => this.ngZone.run(() => this.onPlayerReady(event, video.id)),
             onStateChange: (event: any) => this.ngZone.run(() => this.onPlayerStateChange(event)),
+            onAutoplayBlocked: (event: any) => this.ngZone.run(() => this.onAutoplayBlocked(event.target)),
             onError: (event: any) => this.ngZone.run(() => this.onPlayerError(event))
           }
         };
@@ -767,16 +884,26 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private onPlayerReady(event: any): void {
+  private onPlayerReady(event: any, initialId: string): void {
+    this.playerReady = true;
     this.loadAttempts = 0;
     this.configurePlayer(event.target);
     this.setupAudioForPlatform(event.target);
+    // A remote can retune while the YouTube iframe is still connecting.
+    const current = this.currentVideo();
+    if (current && current.id !== initialId) {
+      const restored = this.restoredState();
+      this.firstVideoStartSeconds = restored ? (restored.videoSkips ? 0 : restored.position) : this.getRandomStartTime();
+      event.target.loadVideoById({videoId: current.id, startSeconds: this.firstVideoStartSeconds});
+      if (restored) this.queueService.clearRestoredState();
+    }
     this.startPlaybackWithRetries(event.target);
+    this.checkPlayback();
   }
 
   private configurePlayer(player: any): void {
     player.getIframe().style.pointerEvents = 'none';
-    player.setVolume(100);
+    player.setVolume(this.volumeLevel());
 
     // Force disable captions on player ready (overrides user's YouTube account preferences)
     this.hideCaptions(player);
@@ -801,7 +928,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private setupAudioForPlatform(player: any): void {
-    if (this.helpersService.isIOSDevice()) {
+    if (this.isUserMuted()) {
+      player.mute();
+    } else if (this.helpersService.isIOSDevice()) {
       this.setupIOSAudio(player);
     } else if (this.showChannelSwitchStatic()) {
       // Stay silent behind the power-on static; the static-hide effect unmutes
@@ -863,6 +992,8 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private onPlayerStateChange(event: any): void {
     if (event.data === YT.PlayerState.PLAYING) {
+      this.playback.dismissNotice('play');
+      this.checkPlayback();
       this.isVideoPlaying.set(true);
       // A song that starts without the static (the next song in the queue): its mask timer starts now.
       // Behind the static, the static-hide effect starts it instead.
@@ -944,6 +1075,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Must run before the overlays and year lookup are set up below
     this.fillSharedClipDetails(player);
+    if (this.remote.enabled && this.currentVideo()?.isShared) {
+      this.remote.update(this.clipMetadata(this.currentVideo()));
+    }
 
     // Start periodic position updates for channel state persistence
     this.startPositionUpdates();
@@ -1013,8 +1147,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
     // Update position one last time when pausing
     this.updatePlaybackPosition();
     
-    if (!this.videoPlayerControl.shouldPause()) {
+    if (!this.videoPlayerControl.shouldPause() && this.remoteNotice() !== 'play') {
       player.playVideo();
+      this.checkPlayback();
     }
   }
 

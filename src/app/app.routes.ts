@@ -1,3 +1,4 @@
+import { phoneRemoteEnabled } from '../environments/phone-remote';
 import { environment } from '../environments/environment';
 import type { PartyComponent } from './party/party.component';
 import { inject } from '@angular/core';
@@ -19,6 +20,10 @@ export const redirectHomeKeepingSharedClip: RedirectFunction = ({ queryParams })
 };
 
 export const routes: Routes = [
+  ...(phoneRemoteEnabled ? [{
+    path: 'remote',
+    loadComponent: () => import('./remote/handset').then(m => m.Handset)
+  }] : []),
   {
     path: '',
     component: HomeComponent,

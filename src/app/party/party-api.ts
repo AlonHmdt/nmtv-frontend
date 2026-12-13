@@ -16,10 +16,12 @@ export interface RoomState {
   options: string[];
   vote: number | null;
   canVote?: boolean;
+  hostVoting?: boolean;
   voteVersion: number;
   deadline: number | null;
   members: number;
   guests: number;
+  participants?: number;
   result: { clip: Clip; title: string; counts: number[]; titles:string[]; winner:number; tied: boolean } | null;
   shaken: boolean;
 }
@@ -40,12 +42,12 @@ export class PartyError extends Error {
     super(message);
   }
 }
-export async function request<T>(path: string, method = 'GET', body?: unknown, token?: string, keepalive=false): Promise<T> {
+export async function request<T>(path: string, method = 'GET', body?: unknown, token?: string, keepalive=false, hostRemote=false): Promise<T> {
   return withRequestTimeout(25000, async signal => {
     const response = await fetch('/api/party/' + path, {
       method, keepalive,
       cache: 'no-store',
-      headers: { 'X-Party-View':view, 'X-Party-Visibility': document.hidden ? 'hidden' : 'visible', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      headers: { 'X-Party-View':view, 'X-Party-Visibility': document.hidden ? 'hidden' : 'visible', 'Content-Type': 'application/json', ...(hostRemote ? { 'X-Party-Remote': '1' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     });

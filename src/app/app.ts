@@ -1,3 +1,9 @@
+import { canInstallApk } from './utils/tv-platform.utils';
+import { RemoteExtras } from './remote/remote-extras';
+import { RemoteService } from './remote/remote.service';
+import { RemoteLifecycle } from './remote/remote-lifecycle';
+import { PlaybackRemoteService } from './remote/playback-remote.service';
+import { RemotePairingComponent } from './remote/remote-pairing.component';
 import { Component, ChangeDetectionStrategy, OnInit, inject } from '@angular/core';
 import { environment } from '../environments/environment';
 import { DOCUMENT } from '@angular/common';
@@ -8,7 +14,7 @@ import { inject as injectAnalytics } from '@vercel/analytics';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, RemotePairingComponent, RemoteExtras],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -18,7 +24,24 @@ export class App implements OnInit {
   private helpersService = inject(HelpersService);
   private document = inject(DOCUMENT);
 
+  private readonly remote = inject(RemoteService);
+  private readonly lifecycle = inject(RemoteLifecycle);
+  private readonly playback = inject(PlaybackRemoteService);
+  protected readonly remoteDisplay = this.remote.enabled
+    && !location.pathname.startsWith('/preview')
+    && (this.helpersService.isTV() || !navigator.maxTouchPoints);
+
+  allow(fullscreen: boolean) {
+    this.lifecycle.approved.next();
+    this.playback.allow(fullscreen);
+  }
+
   ngOnInit(): void {
+    if (this.remoteDisplay && !['/remote', '/party'].includes(location.pathname)) {
+      this.remote.startTV();
+      this.remote.update({setupAvailable: this.helpersService.isTvBrowser() &&
+        canInstallApk(this.helpersService.getTvPlatform())});
+    }
     if (environment.partyMode && this.pwaService.isStandalone() && location.pathname === '/' && !location.search && !location.hash) {
       try {
         const last=JSON.parse(localStorage.getItem('party.lastGuest') || 'null');
@@ -32,7 +55,7 @@ export class App implements OnInit {
     if (environment.production || !environment.partyMode) {
       injectAnalytics({beforeSend: event => {
         const url = new URL(event.url, location.origin);
-        if (url.pathname.startsWith('/party')) {
+        if (url.pathname.startsWith('/party') || url.pathname === '/remote') {
           url.hash = '';
           url.search = '';
           return {...event, url:url.href};

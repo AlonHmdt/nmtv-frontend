@@ -75,8 +75,8 @@ body {
   background: #ffd700;
 }
 
-/* Keep scrolling subtle on the guest remote and its dialogs. */
-app-party {
+/* Keep scrolling subtle on the phone remotes, including their dialogs. */
+:is(app-remote-preview, app-handset, app-party) {
   scrollbar-color: #606060 transparent;
   scrollbar-width: thin;
 
@@ -278,5 +278,18 @@ body.android-tv-mode {
   /* Simplify active state */
   .retro-button.active {
     box-shadow: inset 0 0 10px rgba(255, 215, 0, 0.3) !important;
+  }
+}
+
+/* Physical remote keys, including the rocker halves and footer shortcuts. */
+[appRemotePress] :is(button:enabled:not([data-rock]), summary, nav a) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  &:active {
+    filter: brightness(.8);
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(3px);
+      box-shadow: inset 0 3px 6px #0009, 0 1px #111;
+    }
   }
 }

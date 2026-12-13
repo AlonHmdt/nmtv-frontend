@@ -7,6 +7,11 @@ import { HelpersService } from '../../services/helpers.service';
 import { QueueService } from '../../services/queue.service';
 import { VideoPlayerControlService } from '../../services/video-player-control.service';
 import { YoutubeService } from '../../services/youtube.service';
+import { RemoteService } from '../../remote/remote.service';
+import { PlaybackRemoteService } from '../../remote/playback-remote.service';
+import { PlaybackNoticeComponent } from './playback-notice.component';
+import { RemoteCommand } from '../../remote/protocol';
+import { Subject } from 'rxjs';
 import { VideoPlayerComponent } from './video-player.component';
 
 /** YouTube IFrame API player states */
@@ -160,6 +165,117 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
       component.startPlaybackWithRetries(player);
 
       expect(() => jasmine.clock().tick(10000)).not.toThrow();
+    });
+  });
+
+  describe('paired phone', () => {
+    let remote: RemoteService;
+    let playback: PlaybackRemoteService;
+    function send(action: RemoteCommand['action'], value?: string) {
+      (remote as unknown as { incoming: Subject<RemoteCommand> }).incoming.next({action, value});
+    }
+
+    beforeEach(() => {
+      remote = TestBed.inject(RemoteService);
+      playback = TestBed.inject(PlaybackRemoteService);
+      remote.paired.set(true);
+      remote.update({off: false});
+      component.player = {
+        ...fakePlayer(STATE.PLAYING),
+        mute: jasmine.createSpy('mute'),
+        unMute: jasmine.createSpy('unMute'),
+        isMuted: jasmine.createSpy('isMuted').and.returnValue(false),
+        setVolume: jasmine.createSpy('setVolume')
+      };
+      component.playerReady = true;
+      component.showChannelSwitchStatic.set(false);
+      TestBed.tick();
+    });
+
+    it('publishes clip and audio state, applies volume steps and follows local VCR changes', () => {
+      expect(remote.state()).toEqual(jasmine.objectContaining({
+        channel: Channel.ROCK, title: 'Blur - Song 2', videoId: 'videoAAAAAA', volume: 100
+      }));
+      send('mute');
+      TestBed.tick();
+      expect(remote.state().muted).toBeTrue();
+      send('volumeDown');
+      send('vcr');
+      TestBed.tick();
+      expect(component.player.setVolume).toHaveBeenCalledWith(95);
+      expect(component.player.unMute).toHaveBeenCalled();
+      expect(remote.state()).toEqual(jasmine.objectContaining({volume: 95, muted: false, vcr: true}));
+      component.oldTVEnabled.set(false);
+      TestBed.tick();
+      expect(remote.state().vcr).toBeFalse();
+    });
+
+    it('uses the normal channel path and keeps hidden and disabled channels out', () => {
+      const controls = TestBed.inject(VideoPlayerControlService);
+      send('tune', Channel.SPECIAL);
+      send('tune', Channel.NOA);
+      expect(controls.channelSwitchRequest()).toBeNull();
+      send('channelDown');
+      expect(controls.channelSwitchRequest()?.channel).toBe(Channel.RANDOM);
+      send('channelUp');
+      expect(controls.channelSwitchRequest()?.channel).toBe(Channel.ROCK);
+      send('tune', Channel.LIVE);
+      expect(controls.channelSwitchRequest()).toEqual({channel: Channel.LIVE, withEffect: true});
+      controls.clearChannelSwitchRequest();
+    });
+
+    it('times out a silent start after ten seconds but keeps blocked playback actionable', () => {
+      component.player.isMuted.and.returnValue(true);
+      jasmine.clock().tick(900);
+      expect(remote.state().notice).toBe('sound');
+      jasmine.clock().tick(10000);
+      expect(remote.state().notice).toBe('');
+      expect(remote.state().muted).toBeTrue();
+      component.player.getPlayerState.and.returnValue(STATE.PAUSED);
+      component.onAutoplayBlocked(component.player);
+      jasmine.clock().tick(20000);
+      expect(remote.state().notice).toBe('play');
+      component.resumeFromNotice('play');
+      expect(component.player.playVideo).toHaveBeenCalled();
+      expect(playback.notice()).toBe('play');
+      component.player.getPlayerState.and.returnValue(STATE.PLAYING);
+      component.player.isMuted.and.returnValue(false);
+      jasmine.clock().tick(900);
+      expect(playback.notice()).toBe('');
+    });
+
+    it('retries fullscreen on TV Enter and lights only when the document is fullscreen', async () => {
+      const fixture = TestBed.createComponent(PlaybackNoticeComponent);
+      spyOn(playback, 'canFullscreen').and.returnValue(true);
+      const enter = spyOn(document.documentElement, 'requestFullscreen').and.rejectWith(new Error('gesture required'));
+      send('fullscreen');
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('for fullscreen');
+      expect(remote.state().fullscreen).toBeFalse();
+      enter.and.resolveTo();
+      window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+      await Promise.resolve();
+      expect(enter).toHaveBeenCalledTimes(2);
+      expect(playback.fullscreen()).toBeFalse();
+      spyOnProperty(document, 'fullscreenElement').and.returnValue(document.documentElement);
+      document.dispatchEvent(new Event('fullscreenchange'));
+      TestBed.tick();
+      expect(remote.state().fullscreen).toBeTrue();
+      expect(playback.notice()).toBe('');
+    });
+
+    it('blocks APK fullscreen and ignores commands while powered off', () => {
+      spyOn(TestBed.inject(HelpersService), 'isAndroidApp').and.returnValue(true);
+      const enter = spyOn(document.documentElement, 'requestFullscreen');
+      send('fullscreen');
+      playback.allow(true);
+      expect(enter).not.toHaveBeenCalled();
+      remote.update({off: true});
+      send('vcr');
+      send('volumeDown');
+      expect(component.oldTVEnabled()).toBeFalse();
+      expect(component.player.setVolume).not.toHaveBeenCalled();
     });
   });
 

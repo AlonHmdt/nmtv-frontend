@@ -1,0 +1,234 @@
+@let primary = mode() === 'remote';
+@let hosting = mode() === 'party' || mode() === 'lobby';
+@let playing = mode() === 'party';
+<main appRemotePress [attr.inert]="notice() ? '' : null" [class.no-fullscreen]="state().device === 'apk'" [class.reconnecting]="reconnecting()" [class.playing]="playing" class="vintage-texture-bg" [class.primary]="primary || hosting" [class.hosting]="hosting">
+  <header [attr.inert]="reconnecting() ? '' : null">
+    <img src="/images/nmtv-logo-200.png" alt="NMTV">
+    <strong>{{hosting ? 'PARTY HOST' : 'STEREO SOUND'}}</strong>
+    @if (mode() !== 'pair' && mode() !== 'offline') {
+      <button class="power" aria-label="Power" (click)="mode() === 'off' ? send('powerOn') : showDialog('power')"><i aria-hidden="true" class="bi bi-power"></i></button>
+    }
+  </header>
+  @if (mode() === 'pair' || mode() === 'offline' || mode() === 'off') {
+    <section class="waiting">
+      @if (mode() === 'pair') {
+        <i aria-hidden="true" class="bi bi-tv"></i>
+        @if (remote.code()) {
+          <h1>Check your TV</h1>
+          <p>If the codes match, select <b>Allow</b> on your TV to connect this phone.</p>
+          <div class="lcd digits">{{remote.code()}}</div>
+          <small>Waiting for approval…</small>
+        } @else { <h1>Connecting…</h1> }
+        <button class="plain" (click)="remote.disconnect()">Cancel</button>
+      } @else if (mode() === 'off') {
+        <i aria-hidden="true" class="bi bi-power"></i><h1>NMTV is off</h1>
+        <p>Your remote stays paired for 10 minutes.</p>
+        <button class="retro-button active" (click)="send('powerOn')">Turn NMTV back on</button>
+        <button class="retro-button" (click)="watch()"><i class="bi bi-phone"></i>Watch on this phone</button>
+        <small class="note">Watching here disconnects the remote.</small>
+      } @else {
+        <i aria-hidden="true" class="bi bi-wifi-off"></i>
+        @if (remote.status() === 'lost' || reconnecting()) {
+          <h1>Connection lost</h1>
+          <p>Check your connection and make sure NMTV is still open on the TV.</p>
+          <button class="retro-button active" (click)="remote.retry()">Try again</button>
+        } @else {
+          <h1>{{remote.status() === 'declined' ? 'Request declined' : 'Remote disconnected'}}</h1>
+          <p>Scan a new code on the TV to pair again.</p>
+        }
+        <button class="plain" (click)="watch()">Watch on this phone</button>
+      }
+    </section>
+  } @else {
+    <div class="keys" [attr.inert]="reconnecting() ? '' : null">
+    @if (primary) {
+      <div id="channelKeys" class="channels retro-inset-panel" [class.party-choice]="choosingParty()">
+        @if (choosingParty()) {
+          <button #acceptKey class="accept" (click)="send('partyEnter')">
+            <span aria-hidden="true">🎉</span>Take me to the party
+          </button>
+          <button (click)="send(choosingParty() ? 'partyCancel' : 'partyIntro')">
+            <span aria-hidden="true"><i class="bi bi-arrow-return-left"></i></span>Stay here
+          </button>
+        } @else {
+          @for (ch of channels; track ch.id; let i = $index) {
+            <button (click)="send('tune',ch.id)"><span aria-hidden="true">{{ch.icon}}</span>{{ch.name}}</button>
+          }
+        }
+      </div>
+    } @else {
+      @if (playing) {
+        <div class="remote-display" aria-live="polite">
+          <div class="display-head"><span class="lamp"></span>ON AIR<small>{{state().roomCode}}</small></div>
+          <h2>{{state().title || 'On air'}}</h2>
+
+        </div>
+      }
+      <section class="party retro-inset-panel">
+        <div class="guests">
+          <strong>{{playing ? (state().ballot ? 'Pick the next clip' : 'Voting closed') : '🎉 Party Mode'}}</strong>
+          <span><i class="bi bi-people-fill" aria-hidden="true"></i> {{state().participants ?? 0}} in the party</span>
+        </div>
+        @if (mode() === 'lobby') {
+          <div class="room">
+            @if (guestQr()) { <img [src]="guestQr()" alt="Guest invitation QR code"> }
+            <div><small>Room code</small><strong>{{state().roomCode}}</strong></div>
+          </div>
+        } @else {
+          <div class="choices" aria-live="polite">
+            @for (offset of [0,1]; track offset) {
+              <button class="option" [disabled]="!state().ballot" [attr.aria-pressed]="state().vote === offset"
+                (click)="vote(offset)">
+                <b>{{offset === 0 ? 'A' : 'B'}}</b>
+                <span>{{state().options?.[offset] || '—'}}</span>
+                @if (state().vote === offset) { <strong>✓</strong> }
+              </button>
+            }
+          </div>
+          @if (state().ballot && state().vote != null) {
+            <div class="vote-receipt"><span role="status">✓ Vote counted</span><button (click)="vote(null)">Undo</button></div>
+          }
+        }
+      </section>
+    }
+    @if (primary) {
+      <div class="feature-keys">
+        @if (state().special) {
+          <button class="retro-button party-key special-key" (click)="send('tune','special')">
+            <span aria-hidden="true">{{state().specialIcon || '⭐'}}</span>{{state().special}}
+          </button>
+        }
+        @if (state().partyEnabled) {
+        <button #partyKey class="retro-button party-key" aria-controls="channelKeys"
+            [attr.aria-expanded]="choosingParty()" (click)="send(choosingParty() ? 'partyCancel' : 'partyIntro')"><span aria-hidden="true">🎉</span>Party Mode</button>
+        }
+      </div>
+    }
+    <section class="controls">
+      <div class="rocker">
+        <button data-rock="down" aria-label="Volume down" (click)="send('volumeDown')">−</button>VOL
+        <button data-rock="up" aria-label="Volume up" (click)="send('volumeUp')">+</button>
+      </div>
+      <button class="mute retro-button" [attr.aria-pressed]="state().muted" aria-label="Mute"
+        (click)="send('mute')"><i class="bi bi-volume-mute-fill" aria-hidden="true"></i></button>
+      @if (mode() === 'remote') {
+        <div class="rocker">
+          <button data-rock="down" aria-label="Channel down" (click)="send('channelDown')">−</button>CH
+          <button data-rock="up" aria-label="Channel up" (click)="send('channelUp')">+</button>
+        </div>
+      } @else if (playing) {
+        <div class="host-actions">
+          <button class="retro-button" (click)="copied.set(false); showDialog('invite')">
+            Invite friends
+          </button>
+          <button class="retro-button" [disabled]="state().shuffled" (click)="send('partyShuffle')">
+            <i aria-hidden="true" class="bi bi-shuffle"></i>{{state().shuffled ? 'Shuffled' : 'Shuffle options'}}
+          </button>
+        </div>
+      } @else {
+        <button class="invite retro-button" (click)="copied.set(false); showDialog('invite')">
+          Invite friends
+        </button>
+      }
+    </section>
+    @if (primary || playing) {
+      <details #lyrics="expandLyrics" appExpandLyrics class="song-lyrics">
+        <summary class="retro-button"><span aria-hidden="true" class="lyrics-icon">♫</span> Lyrics <small>via Genius</small></summary>
+        @if (lyrics.open()) {
+          <app-handset-lyrics [videoId]="state().videoId" [title]="state().title || ''" [fallback]="lyricsUrl()" />
+        }
+      </details>
+    } @else if (mode() === 'lobby') {
+      <button class="retro-button party-key start" (click)="send('partyStart')"><i class="bi bi-play-fill" aria-hidden="true"></i>Start the music</button>
+    }
+    <section class="tools">
+      @if (mode() === 'remote') {
+        <button class="retro-button" (click)="prompt.set('mix'); modal.showModal()"><i class="bi bi-tools" aria-hidden="true"></i>Mix Master</button>
+      } @else {
+        <button class="retro-button exit" (click)="prompt.set('end'); modal.showModal()">
+          <i class="bi bi-box-arrow-right" aria-hidden="true"></i>{{mode() === 'lobby' ? 'Leave lobby' : 'End party'}}
+        </button>
+      }
+      <button class="retro-button" (click)="about.open()"><i class="bi bi-lightbulb" aria-hidden="true"></i>About NMTV</button>
+        <button class="retro-button display-key" [attr.aria-pressed]="state().vcr" (click)="send('vcr')">
+          <i class="bi bi-magic" aria-hidden="true"></i>VCR Mode
+        </button>
+        @if (state().device !== 'apk') {
+        <button class="retro-button display-key" [attr.aria-pressed]="state().fullscreen" (click)="send('fullscreen')">
+          <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>Fullscreen
+        </button>
+        }
+    </section>
+    </div>
+  }
+  @if (mode() !== 'pair' && mode() !== 'offline') {
+    <footer>
+      <small aria-live="polite">{{reconnecting() ? 'Reconnecting' : 'Connected'}}</small>
+      @if ((primary || hosting) && !reconnecting()) {
+        <nav aria-label="Quick actions">
+          <a aria-label="Support NMTV" title="Support NMTV" href="https://buymeacoffee.com/alonhmdt" target="_blank" rel="noopener noreferrer"><i class="bi bi-cup-hot-fill" aria-hidden="true"></i></a>
+          <button aria-label="Install app" title="Install app" (click)="state().setupAvailable ? showDialog('setup') : install.open()"><i class="bi bi-download" aria-hidden="true"></i></button>
+          <button aria-label="Share" title="Share" (click)="share()"><i class="bi bi-share-fill" aria-hidden="true"></i></button>
+        </nav>
+      }
+      <button class="plain" (click)="prompt.set('disconnect'); modal.showModal()">Disconnect</button>
+    </footer>
+  }
+</main>
+@if (notice(); as info) {
+  <div class="notice-shade" (click)="dismissNotice()">
+    <button class="tv-notice" aria-label="Dismiss notification" aria-describedby="notice-text">
+      <i class="bi bi-tv" aria-hidden="true"></i>
+      <span id="notice-text" role="status">
+        @if (info.pressEnter) {
+          Press <strong>ENTER</strong> on your TV<br>
+        }
+        {{info.message}}
+      </span>
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+}
+<dialog #modal class="vintage-texture-bg" (close)="prompt.set('disconnect')">
+  @if (prompt() === 'share') {
+    <h1>Share NMTV</h1>
+    <input readonly [value]="shareUrl()" aria-label="NMTV link" (click)="link.select()" #link>
+    <div class="row"><button class="retro-button" (click)="modal.close()">Close</button>
+    <button class="retro-button gold" (click)="copyLink()">{{copied() ? 'Copied' : 'Copy link'}}</button></div>
+  } @else if (prompt() === 'mix') {
+    <app-remote-mix (done)="modal.close()" />
+  } @else if (prompt() === 'setup') {
+    <h1>Get the app</h1>
+    <p>Choose where to use NMTV.</p>
+    <button class="retro-button gold" (click)="modal.close(); send('setup')"><i class="bi bi-tv"></i>Setup on Android TV</button>
+    <button class="retro-button" (click)="modal.close(); install.open(); install.selectThisDevice()"><i class="bi bi-phone"></i>This phone</button>
+    <button class="plain" (click)="modal.close()">Cancel</button>
+  } @else if (prompt() === 'power') {
+    <h1>Turn off NMTV?</h1>
+    <p>{{hosting ? 'This ends the party for everyone.' : 'Stop playback on the big screen.'}}</p>
+    <button class="retro-button gold" (click)="send('powerOff');modal.close()">Turn off · keep remote 10 min</button>
+    <button class="retro-button" (click)="watch(); modal.close()">Switch to this phone</button>
+    <button class="plain" (click)="modal.close()">Cancel</button>
+  } @else if (prompt() === 'invite') {
+    <section class="invite-sheet">
+      <h1>Invite friends</h1>
+      @if (guestQr()) { <img class="guest-qr" [src]="guestQr()" alt="Guest invitation QR code"> }
+      <div>ROOM <strong>{{state().roomCode}}</strong></div>
+      @if (invite(); as url) {
+        <a [href]="url" target="_blank" rel="noreferrer">{{url}}</a>
+        @if (guestQr()) { <a [href]="guestQr()" download="nmtv-party.png">Save QR</a> }
+        <button class="retro-button active" (click)="shareInvite()">{{ copied() ? 'Link copied' : 'Share invitation' }}</button>
+      }
+      <button class="retro-button" (click)="modal.close()">Back to party</button>
+    </section>
+  } @else {
+    <h1>{{prompt() === 'disconnect' ? 'Disconnect phone?' : mode() === 'lobby' ? 'Leave lobby?' : 'End party?'}}</h1>
+    <p>{{prompt() === 'disconnect' ? (mode() === 'off' ? 'Pair again to use the remote.' : 'Playback on the TV will continue.') : 'This will end the party for everyone.'}}</p>
+    <div class="row"><button class="retro-button" (click)="modal.close()">Cancel</button>
+    <button class="retro-button" [class.gold]="prompt() === 'disconnect'" [class.end-party]="prompt() === 'end'"
+      (click)="confirmExit(); modal.close()">{{prompt() === 'end' ? 'End Party' : 'Confirm'}}</button></div>
+  }
+</dialog>
+<app-about-modal #about />
+<app-install-modal #install />
+<app-rotate-phone />

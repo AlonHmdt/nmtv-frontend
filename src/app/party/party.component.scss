@@ -226,7 +226,7 @@ $option-b: #a6bdf1;
     grid-template-columns: minmax(0,1fr);
     .guest-remote {
       width: 100%;
-      min-height: 100dvh;
+      min-height: calc(100dvh + var(--lyrics-extra, 0px));
       border-radius: 20px;
       border-width: 4px;
       padding: max(10px,env(safe-area-inset-top)) 5vw calc(4px + env(safe-area-inset-bottom));
@@ -276,7 +276,7 @@ $option-b: #a6bdf1;
       box-shadow:inset 0 3px 6px #0009,0 2px #111;
     }
     .choice strong {position:absolute;right:12px;color:var(--key-ink);text-shadow:0 0 8px currentColor}
-    .song-lyrics iframe {height:clamp(240px,52dvh,580px)}
+    .song-lyrics iframe {height:clamp(240px,65dvh,680px)}
   }
 }
 

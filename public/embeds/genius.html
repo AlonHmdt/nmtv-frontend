@@ -19,6 +19,15 @@
     mount.id = 'rg_embed_link_' + id;
     mount.dataset.songId = id;
     document.body.append(mount);
+    function unavailable() {
+      if (mount.innerText.trim()) return;
+      mount.textContent = 'Lyrics couldn’t load here. Try the Genius link below.';
+      parent.postMessage({type:'lyrics-unavailable',id}, '*');
+    }
+    window.addEventListener('error', event => {
+      if (event.target instanceof HTMLScriptElement) unavailable();
+    }, true);
+    setTimeout(unavailable, 12000);
     // The official widget writes its markup while this document is being parsed.
     document.write('<script crossorigin src="https://genius.com/songs/' + id + '/embed.js"><\/script>');
   }

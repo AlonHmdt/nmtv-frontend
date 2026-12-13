@@ -619,6 +619,11 @@ button:focus-visible {
   .party-mode-key {color:#ecd390;border:1px solid #706148;}
   .special-event-button:not(.active) {color:#a0e7d6;border:1px solid #517774;}
 }
+.menu-actions .phone-key {
+  background:linear-gradient(#2e3b2e,#202720);color:#a3edac;border:1px solid #47604b;
+  &::after {content:'';position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:#111;}
+  &.lit::after {background:#0f0;box-shadow:0 0 6px #0f0;}
+}
 @media(max-width:525px) {
   .features button {font-size:10px;}
   .menu-actions {gap:12px;padding:10px;}

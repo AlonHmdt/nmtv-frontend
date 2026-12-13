@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Channel } from '../models/video.model';
 import { environment } from '../../environments/environment';
 import { firstValueFrom } from 'rxjs';
+import { isValidPlaylistId } from '../utils/youtube-url.utils';
 
 export interface PlaylistInfo {
   id: string;
@@ -55,6 +56,18 @@ export class CustomPlaylistService {
    */
   getPlaylistIds(channel: Channel): string[] {
     return this.getForChannel(channel).map(p => p.id);
+  }
+
+  /** Commit one validated edit in a single write, leaving the old mix intact on failure. */
+  replaceForChannel(channel: Channel, playlists: PlaylistInfo[]): boolean {
+    if (playlists.length > this.MAX_PLAYLISTS_PER_CHANNEL ||
+        !playlists.every(item => isValidPlaylistId(item.id)) ||
+        new Set(playlists.map(item => item.id)).size !== playlists.length) return false;
+
+    const updated = { ...this.customPlaylistsSignal(), [channel]: playlists };
+    if (!this.saveToStorage(updated)) return false;
+    this.customPlaylistsSignal.set(updated);
+    return true;
   }
 
   /**
@@ -164,10 +177,12 @@ export class CustomPlaylistService {
   /**
    * Validate a playlist by checking if it exists and getting its video count
    */
-  async validatePlaylist(playlistId: string): Promise<PlaylistValidation> {
+  async validatePlaylist(playlistId: string, timeout?: number): Promise<PlaylistValidation> {
     try {
       const response = await firstValueFrom(
-        this.http.get<{ videoCount: number; playlistName: string }>(`${this.backendUrl}/validate-playlist/${playlistId}`)
+        this.http.get<{ videoCount: number; playlistName: string }>(
+          `${this.backendUrl}/validate-playlist/${playlistId}`, { timeout }
+        )
       );
 
       return {
@@ -209,11 +224,12 @@ export class CustomPlaylistService {
   /**
    * Save playlists to localStorage
    */
-  private saveToStorage(playlists: CustomPlaylists): void {
+  private saveToStorage(playlists: CustomPlaylists): boolean {
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(playlists));
+      return true;
     } catch (error) {
-      // Silent fail
+      return false;
     }
   }
 }

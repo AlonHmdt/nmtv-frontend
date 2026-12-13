@@ -62,6 +62,8 @@ export class PartyPlayer {
   private id = '';
   private ready = false;
   private retries = 0;
+  private requestedVolume?: number;
+  private requestedMute?: boolean;
   constructor(private report: (action: string, play: number, remaining?: number) => void) {}
   async load(container: HTMLElement, id: string, play: number, start = 0) {
     const key = ++this.key;
@@ -86,6 +88,9 @@ export class PartyPlayer {
         onReady: ({ target }) => {
           if (target === this.player) {
             this.ready = true;
+            // The phone can set the volume or mute while still in the lobby.
+            if (this.requestedVolume !== undefined) target.setVolume(this.requestedVolume);
+            if (this.requestedMute !== undefined) this.setMuted(this.requestedMute);
             target.playVideo();
           }
         },
@@ -115,18 +120,23 @@ export class PartyPlayer {
     return this.ready && this.player?.getVideoData?.()?.video_id === this.id
       ? Math.max(0, this.player.getDuration() - this.player.getCurrentTime()) : 0;
   }
-  volume(delta: number): number | undefined {
-    if (!this.ready || !this.player) return;
-    const level = Math.max(0, Math.min(100, this.player.getVolume() + delta));
-    this.player.setVolume(level);
-    return level;
+  setVolume(level: number) {
+    this.requestedVolume = level;
+    if (this.ready) this.player?.setVolume(level);
   }
-  toggleMute(): boolean | undefined {
+  setMuted(mute: boolean) {
+    this.requestedMute = mute;
     if (!this.ready || !this.player) return;
-    const mute = !this.player.isMuted();
     if (mute) this.player.mute();
     else this.player.unMute();
-    return mute;
+  }
+  playbackState() {
+    if (!this.ready || !this.player || this.player.getVideoData()?.video_id !== this.id) return;
+    return {
+      playing: this.player.getPlayerState() === 1,
+      muted: this.player.isMuted(),
+      volume: this.player.getVolume(),
+    };
   }
   resume() {
     if (!this.ready || !this.player) return false;
@@ -138,5 +148,7 @@ export class PartyPlayer {
     this.player?.destroy();
     this.player = undefined;
     this.ready = false;
+    this.requestedMute = undefined;
+    this.requestedVolume = undefined;
   }
 }

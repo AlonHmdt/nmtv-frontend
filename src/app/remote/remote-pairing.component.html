@@ -1,0 +1,73 @@
+<dialog #dialog aria-labelledby="pairing-title" (cancel)="$event.preventDefault(); remote.closePairing()"
+        (click)="$event.target === dialog && remote.closePairing()">
+  <section aria-live="polite">
+    <header><span class="led"></span> PHONE REMOTE
+      <button class="close" aria-label="Close" (click)="remote.closePairing()">×</button>
+    </header>
+    @switch (remote.prompt()) {
+      @case ('scan') {
+        @if (qrFailed()) {
+          <h1 id="pairing-title">Couldn’t load QR code</h1>
+          <button class="main" data-primary (click)="remote.newInvite()">Try again</button>
+        } @else {
+          <h1 id="pairing-title">Scan to connect</h1>
+          <p>Open your phone’s camera and<br>point it at the QR code.</p>
+          <div class="qr">
+            @if (qr()) { <img [src]="qr()" alt="Scan to connect your phone to this screen"> }
+          </div>
+          <div class="display">{{qr() ? 'Waiting for phone…' : 'Getting code…'}}</div>
+        }
+      }
+      @case ('expired') {
+        <h1 id="pairing-title">Code expired</h1>
+        <p>Get a new code to connect your phone.</p>
+        <button data-primary class="main" (click)="remote.newInvite()">Get new code</button>
+      }
+      @case ('lost') {
+        <h1 id="pairing-title">Connection lost</h1>
+        <p>Check your connection and try again.</p>
+        <button data-primary class="main" (click)="remote.retry()">Try again</button>
+        @if (remote.paired()) {
+          <button class="replace" (click)="remote.disconnect()">Disconnect</button>
+        }
+      }
+      @case ('waiting') {
+        <h1 id="pairing-title">{{remote.status() === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}}</h1>
+      }
+      @case ('approving') {
+        <h1 id="pairing-title">Connecting phone…</h1>
+      }
+      @default {
+        <svg viewBox="0 0 156 64" width="156" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+          <rect x="3" y="4" width="31" height="55" rx="6"/><path d="M13 52h11M14 10h9"/>
+          <path stroke-dasharray="3 5" d="M44 31h28"/>
+          <rect x="80" y="9" width="73" height="44" rx="5"/><path d="M99 59h35M117 53v6"/>
+          <path d="M106 31l7 7 14-15"/>
+        </svg>
+        @if (remote.code(); as code) {
+          <h1 id="pairing-title">{{remote.paired() ? 'Replace your remote?' : 'Allow this phone?'}}</h1>
+          <p>{{remote.paired() ? 'Check the code. Allowing this phone will disconnect your other remote.' : 'Only allow control if the code on your phone matches this one.'}}</p>
+          <div class="display code">{{code}}</div>
+          @if (playback.canFullscreen() && !playback.fullscreen()) {
+            <button class="check" [attr.aria-pressed]="fullscreen()" (click)="fullscreen.set(!fullscreen())">
+              <i class="bi" [class.bi-square]="!fullscreen()" [class.bi-check-square-fill]="fullscreen()"></i>
+              Enter fullscreen on this screen
+            </button>
+          }
+          <footer>
+            <button data-primary (click)="remote.closePairing()">Decline</button>
+            <button class="main" (click)="approve(code)">Allow</button>
+          </footer>
+        } @else {
+          <h1 id="pairing-title">{{remote.online() ? 'Phone connected' : 'Phone offline'}}</h1>
+          <p>{{remote.online() ? 'You can now use your phone to control NMTV.' : 'Open the remote on your phone to reconnect.'}}</p>
+          <footer>
+            <button (click)="remote.disconnect()">Disconnect</button>
+            <button class="main" data-primary (click)="remote.closePairing()">Done</button>
+          </footer>
+          <button class="replace" (click)="remote.newInvite()">Pair a different phone</button>
+        }
+      }
+    }
+  </section>
+</dialog>

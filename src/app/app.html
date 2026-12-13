@@ -1,1 +1,5 @@
 <router-outlet />
+@if (remoteDisplay) {
+  <app-remote-extras />
+  <app-remote-pairing (allowed)="allow($event)" />
+}
