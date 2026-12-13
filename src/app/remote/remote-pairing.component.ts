@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import {
   afterRenderEffect, ChangeDetectionStrategy, Component, effect, ElementRef,
   HostListener, inject, output, signal, viewChild
@@ -46,7 +47,7 @@ export class RemotePairingComponent {
   private async renderQr(invite: string): Promise<void> {
     try {
       const {default: qrCode} = await import('qrcode');
-      const url = new URL('/remote', location.origin);
+      const url = new URL('/remote', environment.production ? 'https://nmtv.online' : location.origin);
       url.hash = new URLSearchParams({pair: invite}).toString();
       const data = await qrCode.toDataURL(url.href, {width: 464, margin: 4});
       if (invite === this.remote.invite()) this.qr.set(data);

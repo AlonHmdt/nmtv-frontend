@@ -290,7 +290,7 @@ export class RemoteService implements OnDestroy {
     this.socket = undefined;
     this.ready = false;
     this.online.set(false);
-    socket?.close();
+    socket?.close(1000);
   }
 
   disconnect(): void {
