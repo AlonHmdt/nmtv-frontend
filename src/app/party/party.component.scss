@@ -229,7 +229,7 @@ $option-b: #a6bdf1;
       min-height: 100dvh;
       border-radius: 20px;
       border-width: 4px;
-      padding: max(10px,env(safe-area-inset-top)) 5vw calc(54px + env(safe-area-inset-bottom));
+      padding: max(10px,env(safe-area-inset-top)) 5vw calc(4px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: clamp(9px,1.4dvh,14px);

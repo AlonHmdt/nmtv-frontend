@@ -69,6 +69,18 @@ body {
   background: #ffd700;
 }
 
+/* Keep scrolling subtle on the guest remote and its dialogs. */
+app-party {
+  scrollbar-color: #606060 transparent;
+  scrollbar-width: thin;
+
+  &, * {
+    &::-webkit-scrollbar { width: 5px; }
+    &::-webkit-scrollbar-thumb { background: #606060; }
+    &::-webkit-scrollbar-thumb:hover { background: #777; }
+  }
+}
+
 /* Remove default button styles */
 button {
   outline: none;

@@ -75,15 +75,14 @@ describe('PowerButtonComponent - supporter thank-you', () => {
     return (fixture.nativeElement.querySelector('.support-text')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   }
 
-  it('thanks one supporter by name on its own line between the credit and the invite', async () => {
+  it('thanks one supporter by name on its own line below the credit', async () => {
     const fixture = await render({ name: 'Dana' });
 
     expect(fixture.nativeElement.querySelectorAll('.support-text').length).toBe(1);
     const lines = Array.from(fixture.nativeElement.querySelector('.support-text').children as HTMLCollection).map(
       line => (line.textContent ?? '').trim()
     );
-    expect(lines).toEqual(['This broadcast is brought to you by', 'Dana', 'Your name here next?']);
-    expect(fixture.nativeElement.querySelector('.support-cta')?.textContent.trim()).toBe('Your name here next?');
+    expect(lines).toEqual(['This broadcast is brought to you by', 'Dana']);
     expect(fixture.nativeElement.querySelector('.supporter-name')?.textContent.trim()).toBe('Dana');
   });
 

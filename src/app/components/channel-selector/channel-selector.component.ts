@@ -38,6 +38,7 @@ declare global {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ChannelSelectorComponent implements OnInit, OnDestroy {
+  readonly specialChannel = Channel.SPECIAL;
   readonly partyEnabled = environment.partyMode;
   private router = inject(Router);
   partyRemote = input(false);
