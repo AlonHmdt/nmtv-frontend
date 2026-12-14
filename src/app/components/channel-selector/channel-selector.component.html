@@ -109,7 +109,8 @@
 
   <ng-template #phoneKey>
     @if (showPhone) {
-      <button class="retro-button phone-key" [class.lit]="phone.paired()" aria-haspopup="dialog"
+      <button class="retro-button phone-key" [class.lit]="phone.online()" aria-haspopup="dialog"
+        [attr.aria-label]="phone.online() ? 'Phone Remote, connected' : phone.paired() ? 'Phone Remote, offline' : null"
         [attr.tabindex]="isMenuOpen() ? 0 : -1" (click)="phone.openPairing()">
         <i class="bi bi-phone" aria-hidden="true"></i><span>Phone Remote</span>
       </button>
@@ -137,37 +138,28 @@
       <button class="share-button retro-small-button" (click)="shareApp()" [disabled]="partyRemote() && !partyShareTarget()"
         [attr.tabindex]="isMenuOpen() && (!partyRemote() || partyShareTarget()) ? 0 : -1"
         aria-label="Share what's playing">
-        <i class="bi" [class.bi-share-fill]="!shareCopied()" [class.bi-check-lg]="shareCopied()" aria-hidden="true"></i>
-        <span>{{ shareCopied() ? 'Copied' : 'Share' }}</span>
+        <i class="bi bi-share-fill" aria-hidden="true"></i>
+        <span>Share</span>
       </button>
+      <app-copy-feedback class="menu-copy-feedback" [shown]="shareCopied() && isMenuOpen()" />
     </div>
   </ng-template>
 
   <ng-template #displaySettings>
-      <button class="old-tv-button retro-button" (click)="toggleOldTV()" [class.active]="oldTVEnabled()" [attr.aria-pressed]="oldTVEnabled()"
+      <button class="old-tv-button retro-button nmtv-toggle-key" (click)="toggleOldTV()" [attr.aria-pressed]="oldTVEnabled()"
         [attr.tabindex]="isMenuOpen() ? 0 : -1">
         <div class="toggle-content">
           <i class="bi bi-magic old-tv-icon"></i>
           <span class="old-tv-text">VCR Mode</span>
         </div>
-        <div class="toggle-switch">
-          <div class="toggle-track">
-            <div class="toggle-thumb"></div>
-          </div>
-        </div>
       </button>
 
       @if (shouldShowFullScreen()) {
-      <button class="fullscreen-button retro-button" (click)="toggleFullscreen()" [class.active]="isFullscreen()" [attr.aria-pressed]="isFullscreen()"
+      <button class="fullscreen-button retro-button nmtv-toggle-key" (click)="toggleFullscreen()" [attr.aria-pressed]="isFullscreen()"
         [attr.tabindex]="isMenuOpen() ? 0 : -1">
         <div class="toggle-content">
           <i class="bi bi-arrows-fullscreen fullscreen-icon"></i>
           <span class="fullscreen-text">Fullscreen</span>
-        </div>
-        <div class="toggle-switch">
-          <div class="toggle-track">
-            <div class="toggle-thumb"></div>
-          </div>
         </div>
       </button>
       }

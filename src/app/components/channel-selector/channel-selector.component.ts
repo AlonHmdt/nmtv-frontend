@@ -13,6 +13,7 @@ import { SettingsModalComponent } from '../settings-modal/settings-modal.compone
 import { AboutModalComponent } from '../about-modal/about-modal.component';
 import { InstallModalComponent } from '../install-modal/install-modal.component';
 import { PartyInviteComponent } from '../party-invite/party-invite.component';
+import { CopyFeedbackComponent, createCopyFeedback } from '../copy-feedback/copy-feedback.component';
 import { PartyIntroComponent } from '../party-intro/party-intro.component';
 import { SupportButtonComponent } from '../support-button/support-button.component';
 import { TvQrModalComponent } from '../tv-qr-modal/tv-qr-modal.component';
@@ -35,7 +36,7 @@ declare global {
 @Component({
   selector: 'app-channel-selector',
   standalone: true,
-  imports: [CommonModule, SettingsModalComponent, AboutModalComponent, InstallModalComponent, SupportButtonComponent, TvQrModalComponent, PartyIntroComponent, PartyInviteComponent],
+  imports: [CommonModule, SettingsModalComponent, AboutModalComponent, InstallModalComponent, SupportButtonComponent, TvQrModalComponent, PartyIntroComponent, PartyInviteComponent, CopyFeedbackComponent],
   templateUrl: './channel-selector.component.html',
   styleUrls: ['./channel-selector.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -79,9 +80,8 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   private youtubeService = inject(YoutubeService); // Inject YoutubeService
   private shareLinkService = inject(ShareLinkService);
 
-  // Briefly true after the share link was copied, so the button can confirm it
-  shareCopied = signal(false);
-  private shareCopiedTimeout: number | null = null;
+  private readonly copyFeedback = createCopyFeedback();
+  readonly shareCopied = this.copyFeedback.visible;
   private shareQrLoading = false;
 
   public isSpecialChannelEnabled = signal(false); // Change to signal
@@ -232,7 +232,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
       if (isBackKey(event)) { event.preventDefault(); intro.close(); }
       else if (event.key.startsWith('Arrow')) {
         event.preventDefault();
-        const buttons = Array.from(intro.querySelectorAll('button'));
+        const buttons = Array.from(intro.querySelectorAll<HTMLButtonElement>('.party-intro-actions button'));
         buttons[document.activeElement === buttons[0] ? 1 : 0].focus();
       } else if (event.key === 'Enter' && event.target === document) {
         (document.activeElement as HTMLElement)?.click();
@@ -566,13 +566,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
 
     const result = await this.shareLinkService.share('menu', target ?? undefined);
 
-    if (result === 'copied') {
-      this.shareCopied.set(true);
-      if (this.shareCopiedTimeout) {
-        clearTimeout(this.shareCopiedTimeout);
-      }
-      this.shareCopiedTimeout = window.setTimeout(() => this.shareCopied.set(false), 2000);
-    }
+    if (result === 'copied') this.copyFeedback.show();
   }
 
   private async openShareQr(target?: ShareTarget): Promise<void> {

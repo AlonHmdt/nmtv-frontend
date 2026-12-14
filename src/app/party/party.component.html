@@ -32,7 +32,7 @@
       @if (room.phase !== 'lobby' && invite()?.qr; as qr) {
         <figure #joinBadge class="party-join">
           <figcaption>Join the party</figcaption>
-          <img [src]="qr" alt="Scan to join room {{room.code}}">
+          <img class="nmtv-qr nmtv-qr--compact" [src]="qr" alt="Scan to join room {{room.code}}">
         </figure>
       }
       @if (room.phase==='lobby') {
@@ -40,7 +40,7 @@
           <div class="lobby-card vintage-texture-bg">
             <h1>Join the party</h1>
             @if (invite(); as info) {
-              <img class="lobby-qr" [src]="info.qr" alt="Scan to join room {{room.code}}">
+              <img class="lobby-qr nmtv-qr" [src]="info.qr" alt="Scan to join room {{room.code}}">
             }
             <div class="room-code">ROOM <strong>{{room.code}}</strong></div>
             <div class="lobby-count">
@@ -185,29 +185,37 @@
   }
   @if (notice()) { <p class="notice" role="status">{{notice()}}</p> }
   @if (panel(); as view) {
-    <div class="backdrop"><section class="dialog vintage-texture-bg" role="dialog" aria-modal="true" [attr.aria-label]="view">
+    <div class="backdrop"><section class="dialog vintage-texture-bg nmtv-dialog" role="dialog" aria-modal="true"
+      [class.nmtv-dialog--padded]="view === 'refresh'" [class.nmtv-dialog--invite]="view === 'invite'" [class.exit-dialog]="view === 'exit'"
+      [attr.aria-label]="view === 'exit' ? null : view" [attr.aria-labelledby]="view === 'exit' ? 'party-exit-title' : null">
       @switch(view){
         @case('invite'){
+          <button class="nmtv-dialog-close" type="button" aria-label="Close" (click)="closePanel()"></button>
           <h2>Invite friends</h2>
-          @if(invite(); as info){
-            <img class="dialog-qr" [src]="info.qr" alt="Scan to join the party">
-            <div class="room-code">ROOM <strong>{{state()?.code}}</strong></div>
-            <a [href]="info.url" target="_blank" rel="noreferrer">{{info.url}}</a>
-            <a [href]="info.qr" download="nmtv-party.png">Save QR</a>
-          }
-          <button class="retro-button active" [disabled]="!invite()" (click)="share()">Share invitation</button>
-          <button class="retro-button" (click)="closePanel()">Back to party</button>
+          <app-party-invite-details [qr]="invite()?.qr" [code]="state()?.code" [url]="invite()?.url" />
+          <div class="nmtv-dialog-actions">
+            <button class="nmtv-dialog-action" (click)="closePanel()">Back to party</button>
+            <button class="nmtv-dialog-action nmtv-dialog-action--primary" [disabled]="!invite()" (click)="share()">Share invitation</button>
+          </div>
+          <app-copy-feedback [shown]="inviteCopied()" />
         }
         @case('refresh'){
+          <button class="nmtv-dialog-close" type="button" aria-label="Close" (click)="refreshDecision(false)"></button>
           <h2>End this party?</h2>
           <p>End the room for everyone and return to the power screen, or stay here to keep hosting.</p>
-          <button class="retro-button active" (click)="refreshDecision(false)">Keep hosting</button>
-          <button class="retro-button" (click)="refreshDecision(true)">End party and power off</button>
+          <div class="nmtv-dialog-actions">
+            <button class="nmtv-dialog-action" data-dialog-focus (click)="refreshDecision(false)">Keep hosting</button>
+            <button class="nmtv-dialog-action nmtv-dialog-action--destructive" (click)="refreshDecision(true)">End party and power off</button>
+          </div>
         }
         @case('exit'){
-          <h2>End this party?</h2><p>{{powerExit ? 'Power off the TV and disconnect your guests?' : 'Leaving PARTY MODE will disconnect your guests.'}}</p>
-          <button class="retro-button active" (click)="confirmExit(false)">Stay in the party</button>
-          <button class="retro-button" (click)="confirmExit(true)">End party and leave</button>
+          <button class="nmtv-dialog-close" type="button" aria-label="Close" (click)="confirmExit(false)"></button>
+          <h2 id="party-exit-title">End this party?</h2>
+          <p>{{powerExit ? 'This will power off the TV and disconnect all guests.' : 'This will disconnect all guests.'}}</p>
+          <div class="nmtv-dialog-actions">
+            <button class="nmtv-dialog-action" data-dialog-focus (click)="confirmExit(false)">Stay in the party</button>
+            <button class="nmtv-dialog-action nmtv-dialog-action--destructive" (click)="confirmExit(true)">{{powerExit ? 'End party and power off' : 'End party for everyone'}}</button>
+          </div>
         }
       }
     </section></div>

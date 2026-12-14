@@ -466,6 +466,10 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
       await Promise.resolve();
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).toContain('for fullscreen');
+      expect(fixture.nativeElement.querySelector('kbd')?.textContent).toBe('ENTER');
+      remote.update({device: 'tv'});
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('kbd')?.textContent).toBe('SELECT');
       expect(remote.state().fullscreen).toBeFalse();
       enter.and.resolveTo();
       window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));

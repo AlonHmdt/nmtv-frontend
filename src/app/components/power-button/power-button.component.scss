@@ -722,12 +722,11 @@
   text-align: center;
 }
 
-// The supporter's name inside the support line, lit like the green VCR display
 .supporter-name {
   display: block;
   margin-top: 4px;
-  color: #0f0;
-  text-shadow: 0 0 6px rgba(0, 255, 0, 0.6);
+  color: #efce70;
+  font-size: 12px;
   // Courier New covers Hebrew names, which Roboto Mono has no letters for
   font-family: 'Roboto Mono', 'Courier New', monospace;
 

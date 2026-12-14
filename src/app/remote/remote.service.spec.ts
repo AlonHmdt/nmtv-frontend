@@ -196,7 +196,7 @@ describe('Remote pairing', () => {
     expect(dialog.querySelectorAll('button').length).toBe(1);
     socket.receive({type: 'pending', code: '1037'});
     fixture.detectChanges();
-    expect(dialog.querySelector('.code')?.textContent).toBe('1037');
+    expect(dialog.querySelector('.nmtv-pairing-code')?.textContent).toBe('1037');
     expect(document.activeElement?.textContent).toBe('Decline');
     dialog.querySelector<HTMLButtonElement>('.check')!.click();
     dialog.querySelector<HTMLButtonElement>('[data-primary]')!.focus();

@@ -6,16 +6,18 @@ import { RemoteMix } from './remote-mix';
 import { Component, ElementRef, HostListener, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { AboutModalComponent } from '../components/about-modal/about-modal.component';
 import { InstallModalComponent } from '../components/install-modal/install-modal.component';
+import { CopyFeedbackComponent, createCopyFeedback } from '../components/copy-feedback/copy-feedback.component';
+import { PartyInviteDetailsComponent } from '../components/party-invite/party-invite-details.component';
 import { getNavigationChannels } from '../models/video.model';
 import { buildShareLink, toShareableChannel } from '../utils/share-link.utils';
 import { consumeInvitation } from './invitation';
 import { RemoteService } from './remote.service';
 import { RotatePhone } from './rotate-phone';
-import { RemoteAction } from './protocol';
+import { PLAYBACK_CONFIRMATION_TEXT, RemoteAction, remoteConfirmKey } from './protocol';
 
 @Component({
   selector:'app-handset',
-  imports:[RemotePress, HandsetLyrics, ExpandLyrics, RotatePhone, RemoteMix, AboutModalComponent, InstallModalComponent],
+  imports:[RemotePress, HandsetLyrics, ExpandLyrics, RotatePhone, RemoteMix, AboutModalComponent, InstallModalComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
   templateUrl:'./handset.html',
   styleUrls:['./remote-preview.scss','./remote-song.scss','./remote-states.scss']
 })
@@ -35,10 +37,12 @@ export class Handset {
   });
   readonly choosingParty = computed(() => this.state().mode === 'intro');
   readonly guestQr = signal('');
-  readonly copied = signal(false);
+  private readonly copyFeedback = createCopyFeedback();
+  readonly copied = this.copyFeedback.visible;
   readonly prompt = signal<'disconnect'|'power'|'invite'|'end'|'share'|'setup'|'mix'>('disconnect');
   readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
-  readonly notice = signal<{message:string;pressEnter:boolean} | null>(null);
+  readonly notice = signal<{message:string;confirmOnTv:boolean} | null>(null);
+  protected readonly confirmKey = computed(() => remoteConfirmKey(this.state().device));
   private noticeTimer?:number;
   private transferTimer?:number;
   private transfer = '';
@@ -88,9 +92,8 @@ export class Handset {
     effect(() => {
       const action = this.currentNotice();
       this.dismissNotice();
-      if (action) this.showNotice({
-        fullscreen:'for fullscreen', sound:'for sound', play:'to start playback', setup:'Finish setup on your TV.'
-      }[action],action === 'play' ? 0 : 10000,action !== 'setup');
+      if (action === 'setup') this.showNotice('Finish setup on your TV.');
+      else if (action) this.showNotice(PLAYBACK_CONFIRMATION_TEXT[action], action === 'play' ? 0 : 10000, true);
     });
     effect(() => {
       const message = this.feedback();
@@ -120,8 +123,14 @@ export class Handset {
   }
 
   showDialog(kind:ReturnType<typeof this.prompt>) {
+    this.copyFeedback.reset();
     this.prompt.set(kind);
     this.modal().nativeElement.showModal();
+  }
+
+  closeDialog() {
+    this.copyFeedback.reset();
+    this.prompt.set('disconnect');
   }
 
   confirmExit() {
@@ -160,13 +169,17 @@ export class Handset {
   async shareInvite() {
     const url = this.invite();
     if (!url) return;
+    const dialog = this.modal().nativeElement;
     if (navigator.share) {
       try { await navigator.share({url, title:'Join my NMTV party'}); return; }
       catch (e) { if (e instanceof Error && e.name === 'AbortError') return; }
     }
-    try { await navigator.clipboard.writeText(url); this.copied.set(true); }
+    try {
+      await navigator.clipboard.writeText(url);
+      if (dialog.open && this.prompt() === 'invite') this.copyFeedback.show();
+    }
     catch {
-      const link = this.modal().nativeElement.querySelector('a');
+      const link = dialog.querySelector('a');
       if (link) window.getSelection()?.selectAllChildren(link);
     }
   }
@@ -176,18 +189,21 @@ export class Handset {
       try { await navigator.share({url:this.shareUrl(),title:'NMTV'}); return; }
       catch (e) { if (e instanceof Error && e.name === 'AbortError') return; }
     }
-    this.copied.set(false);
     this.showDialog('share');
   }
 
   async copyLink() {
-    try { await navigator.clipboard.writeText(this.shareUrl()); this.copied.set(true); }
-    catch { this.modal().nativeElement.querySelector('input')?.select(); }
+    const dialog = this.modal().nativeElement;
+    try {
+      await navigator.clipboard.writeText(this.shareUrl());
+      if (dialog.open && this.prompt() === 'share') this.copyFeedback.show();
+    }
+    catch { dialog.querySelector('input')?.select(); }
   }
 
-  showNotice(message:string, duration=10000, pressEnter=false) {
+  showNotice(message:string, duration=10000, confirmOnTv=false) {
     this.dismissNotice();
-    this.notice.set({message,pressEnter});
+    this.notice.set({message,confirmOnTv});
     if (duration) this.noticeTimer = window.setTimeout(() => this.dismissNotice(), duration);
   }
 

@@ -79,10 +79,11 @@ describe('ShareCornerComponent', () => {
     await fixture.whenStable();
 
     expect(statusText()).toBe('Link copied');
-    expect(button()!.classList).toContain('copied');
+    expect(fixture.nativeElement.querySelector('app-copy-feedback.shown')).not.toBeNull();
+    expect(button()?.getAttribute('title')).toBe('Share this clip');
   });
 
-  it('goes back to the share label after two seconds', async () => {
+  it('dismisses the confirmation after two seconds', async () => {
     await create('copied');
     jasmine.clock().install();
 

@@ -1,5 +1,6 @@
-<dialog #dialog (close)="dismissed.emit()" class="party-intro vintage-texture-bg" aria-labelledby="party-intro-title" aria-describedby="party-intro-description party-host-actions party-beta-warning">
-    <div class="party-intro-head">
+<dialog #dialog (close)="dismissed.emit()" class="party-intro vintage-texture-bg nmtv-dialog" aria-labelledby="party-intro-title" aria-describedby="party-intro-description party-host-actions party-beta-warning">
+    <button class="nmtv-dialog-close" type="button" aria-label="Close" (click)="dialog.close()"></button>
+    <div class="party-intro-head nmtv-dialog-heading nmtv-dialog-heading--start">
       <img src="/images/nmtv-logo-200.png" width="58" alt="NMTV">
       <span class="party-beta"><i aria-hidden="true"></i> Beta</span>
     </div>
@@ -11,8 +12,8 @@
       </div>
     </div>
     <p id="party-beta-warning">Party Mode is still in development. You may run into bugs.</p>
-    <div class="party-intro-actions">
-      <button class="retro-button party-accept" autofocus (click)="dialog.close(); enter.emit()">Take me to the party <span aria-hidden="true">▶</span></button>
-      <button class="retro-button" (click)="dialog.close()">Stay here</button>
+    <div class="party-intro-actions nmtv-dialog-actions">
+      <button class="nmtv-dialog-action" (click)="dialog.close()">Stay here</button>
+      <button class="nmtv-dialog-action nmtv-dialog-action--primary" autofocus (click)="dialog.close(); enter.emit()">Take me to the party <span aria-hidden="true">▶</span></button>
     </div>
   </dialog>

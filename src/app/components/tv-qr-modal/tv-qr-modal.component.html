@@ -1,14 +1,12 @@
 @if (details(); as info) {
   <div class="modal-backdrop" (click)="close()">
-    <section class="modal-content vintage-texture-bg retro-border retro-shadow-bevel" role="dialog"
+    <section class="modal-content vintage-texture-bg nmtv-dialog" role="dialog"
       aria-modal="true" [attr.aria-label]="info.title" (click)="$event.stopPropagation()">
-      <button #closeButton class="close-button retro-round-button" type="button" (click)="close()" aria-label="Close">
-        <span aria-hidden="true">×</span>
-      </button>
+      <button #closeButton class="nmtv-dialog-close" type="button" aria-label="Close" (click)="close()"></button>
       <h2>{{ info.title }}</h2>
-      @if (info.qr) { <img [src]="info.qr" alt="QR code" /> }
       <p>{{ info.instruction }}</p>
-      <code>{{ info.url }}</code>
+      @if (info.qr) { <img class="nmtv-qr" [src]="info.qr" alt="QR code" /> }
+      <code dir="ltr">{{ info.url }}</code>
     </section>
   </div>
 }

@@ -1,5 +1,12 @@
 export type RemoteAction = 'powerOn'|'powerOff'|'watch'|'volumeUp'|'volumeDown'|'mute'|'channelUp'|'channelDown'|'tune'|'fullscreen'|'vcr'|'partyIntro'|'partyCancel'|'partyEnter'|'partyStart'|'partyVote'|'partyShuffle'|'partyEnd'|'mixRead'|'mixSave'|'lyrics'|'setup';
 export interface RemoteCommand {action:RemoteAction; value?:string}
+export const PLAYBACK_CONFIRMATION_TEXT = {
+  fullscreen: 'for fullscreen',
+  sound: 'for sound',
+  play: 'to play',
+} as const;
+export type PlaybackNotice = keyof typeof PLAYBACK_CONFIRMATION_TEXT;
+
 export interface RemoteState {
   off?:boolean;
   mode?:'remote'|'intro'|'lobby'|'party';
@@ -15,7 +22,7 @@ export interface RemoteState {
   volume?:number;
   fullscreen?:boolean;
   vcr?:boolean;
-  notice?:'fullscreen'|'sound'|'play'|'setup'|'';
+  notice?:PlaybackNotice|'setup'|'';
   participants?:number;
   roomCode?:string;
   invite?:string;
@@ -26,4 +33,8 @@ export interface RemoteState {
   mix?:string;
   lyrics?:string;
   feedback?:string;
+}
+
+export function remoteConfirmKey(device: RemoteState['device']): 'SELECT' | 'ENTER' {
+  return device === 'apk' || device === 'tv' ? 'SELECT' : 'ENTER';
 }

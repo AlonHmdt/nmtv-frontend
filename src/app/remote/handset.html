@@ -16,7 +16,7 @@
         @if (remote.code()) {
           <h1>Check your TV</h1>
           <p>If the codes match, select <b>Allow</b> on your TV to connect this phone.</p>
-          <div class="lcd digits">{{remote.code()}}</div>
+          <div class="nmtv-olive-display nmtv-pairing-code" dir="ltr">{{remote.code()}}</div>
           <small>Waiting for approval…</small>
         } @else { <h1>Connecting…</h1> }
         <button class="plain" (click)="remote.disconnect()">Cancel</button>
@@ -71,7 +71,7 @@
         </div>
         @if (mode() === 'lobby') {
           <div class="room">
-            @if (guestQr()) { <img [src]="guestQr()" alt="Guest invitation QR code"> }
+            @if (guestQr()) { <img class="nmtv-qr" [src]="guestQr()" alt="Guest invitation QR code"> }
             <div><small>Room code</small><strong>{{state().roomCode}}</strong></div>
           </div>
         } @else {
@@ -109,7 +109,7 @@
         <button data-rock="down" aria-label="Volume down" (click)="send('volumeDown')">−</button>VOL
         <button data-rock="up" aria-label="Volume up" (click)="send('volumeUp')">+</button>
       </div>
-      <button class="mute retro-button" [attr.aria-pressed]="state().muted" aria-label="Mute"
+      <button class="mute retro-button nmtv-toggle-key" [attr.aria-pressed]="state().muted" aria-label="Mute"
         (click)="send('mute')"><i class="bi bi-volume-mute-fill" aria-hidden="true"></i></button>
       @if (mode() === 'remote') {
         <div class="rocker">
@@ -118,7 +118,7 @@
         </div>
       } @else if (playing) {
         <div class="host-actions">
-          <button class="retro-button" (click)="copied.set(false); showDialog('invite')">
+          <button class="retro-button" (click)="showDialog('invite')">
             Invite friends
           </button>
           <button class="retro-button" [disabled]="state().shuffled" (click)="send('partyShuffle')">
@@ -126,7 +126,7 @@
           </button>
         </div>
       } @else {
-        <button class="invite retro-button" (click)="copied.set(false); showDialog('invite')">
+        <button class="invite retro-button" (click)="showDialog('invite')">
           Invite friends
         </button>
       }
@@ -150,11 +150,11 @@
         </button>
       }
       <button class="retro-button" (click)="about.open()"><i class="bi bi-lightbulb" aria-hidden="true"></i>About NMTV</button>
-        <button class="retro-button display-key" [attr.aria-pressed]="state().vcr" (click)="send('vcr')">
+        <button class="retro-button display-key nmtv-toggle-key" [attr.aria-pressed]="state().vcr" (click)="send('vcr')">
           <i class="bi bi-magic" aria-hidden="true"></i>VCR Mode
         </button>
         @if (state().device !== 'apk') {
-        <button class="retro-button display-key" [attr.aria-pressed]="state().fullscreen" (click)="send('fullscreen')">
+        <button class="retro-button display-key nmtv-toggle-key" [attr.aria-pressed]="state().fullscreen" (click)="send('fullscreen')">
           <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>Fullscreen
         </button>
         }
@@ -177,56 +177,74 @@
 </main>
 @if (notice(); as info) {
   <div class="notice-shade" (click)="dismissNotice()">
-    <button class="tv-notice" aria-label="Dismiss notification" aria-describedby="notice-text">
-      <i class="bi bi-tv" aria-hidden="true"></i>
-      <span id="notice-text" role="status">
-        @if (info.pressEnter) {
-          Press <strong>ENTER</strong> on your TV<br>
-        }
-        {{info.message}}
-      </span>
-      <i class="bi bi-x-lg" aria-hidden="true"></i>
-    </button>
+    <div class="tv-notice nmtv-olive-display" [class.tv-confirmation]="info.confirmOnTv">
+      <button type="button" aria-label="Dismiss notification" aria-describedby="notice-text">
+        @if (!info.confirmOnTv) { <i class="bi bi-tv" aria-hidden="true"></i> }
+        <span id="notice-text" role="status">
+          @if (info.confirmOnTv) {
+            <span class="notice-heading">On your TV</span>
+            Press <kbd class="nmtv-key-label">{{confirmKey()}}</kbd><br>
+          }
+          {{info.message}}
+        </span>
+        <i class="bi bi-x-lg notice-close" aria-hidden="true"></i>
+      </button>
+    </div>
   </div>
 }
-<dialog #modal appRemotePress class="vintage-texture-bg" (close)="prompt.set('disconnect')">
+<dialog #modal appRemotePress class="vintage-texture-bg nmtv-dialog"
+  [class.nmtv-dialog--padded]="prompt() !== 'setup' && prompt() !== 'invite'" [class.nmtv-dialog--invite]="prompt() === 'invite'"
+  [class.install-chooser]="prompt() === 'setup'" aria-labelledby="handset-dialog-title" (close)="closeDialog()">
+  <button class="nmtv-dialog-close" type="button" aria-label="Close dialog" (click)="modal.close()"></button>
   @if (prompt() === 'share') {
-    <h1>Share NMTV</h1>
+    <h1 id="handset-dialog-title">Share NMTV</h1>
     <input readonly [value]="shareUrl()" aria-label="NMTV link" (click)="link.select()" #link>
-    <div class="row"><button class="retro-button" (click)="modal.close()">Close</button>
-    <button class="retro-button gold" (click)="copyLink()">{{copied() ? 'Copied' : 'Copy link'}}</button></div>
+    <div class="nmtv-dialog-actions">
+      <button class="nmtv-dialog-action" (click)="modal.close()">Close</button>
+      <button class="nmtv-dialog-action nmtv-dialog-action--primary" (click)="copyLink()">Copy link</button>
+    </div>
+    <app-copy-feedback [shown]="copied()" />
   } @else if (prompt() === 'mix') {
     <app-remote-mix (done)="modal.close()" />
   } @else if (prompt() === 'setup') {
-    <h1>Get the app</h1>
+    <h1 id="handset-dialog-title">Get the app</h1>
     <p>Choose where to use NMTV.</p>
-    <button class="retro-button gold" (click)="modal.close(); send('setup')"><i class="bi bi-tv"></i>Setup on Android TV</button>
-    <button class="retro-button" (click)="modal.close(); install.open(); install.selectThisDevice()"><i class="bi bi-phone"></i>This phone</button>
-    <button class="plain" (click)="modal.close()">Cancel</button>
+    <div class="nmtv-dialog-choices">
+      <button type="button" class="nmtv-dialog-action nmtv-dialog-choice" (click)="modal.close(); install.open(); install.selectThisDevice()">
+        <i class="bi bi-phone" aria-hidden="true"></i>
+        <span>This phone<span class="nmtv-dialog-choice-description">Add NMTV to your home screen.</span></span>
+      </button>
+      <button type="button" class="nmtv-dialog-action nmtv-dialog-choice" (click)="modal.close(); send('setup')">
+        <i class="bi bi-tv" aria-hidden="true"></i>
+        <span>Android TV<span class="nmtv-dialog-choice-description">Show setup instructions on the TV.</span></span>
+      </button>
+    </div>
+    <button type="button" class="plain install-cancel" (click)="modal.close()">Cancel</button>
   } @else if (prompt() === 'power') {
-    <h1>Turn off NMTV?</h1>
+    <h1 id="handset-dialog-title">Turn off NMTV?</h1>
     <p>{{hosting ? 'This ends the party for everyone.' : 'Stop playback on the big screen.'}}</p>
-    <button class="retro-button gold" data-haptic="power" (click)="send('powerOff');modal.close()">Turn off · keep remote 10 min</button>
-    <button class="retro-button" (click)="watch(); modal.close()">Switch to this phone</button>
-    <button class="plain" (click)="modal.close()">Cancel</button>
+    <div class="nmtv-dialog-actions nmtv-dialog-actions--stacked">
+      <button class="nmtv-dialog-action" autofocus (click)="modal.close()">Cancel</button>
+      <button class="nmtv-dialog-action" (click)="watch(); modal.close()">Switch to this phone</button>
+      <button class="nmtv-dialog-action nmtv-dialog-action--destructive" data-haptic="power" (click)="send('powerOff');modal.close()">Turn off · keep remote 10 min</button>
+    </div>
   } @else if (prompt() === 'invite') {
-    <section class="invite-sheet">
-      <h1>Invite friends</h1>
-      @if (guestQr()) { <img class="guest-qr" [src]="guestQr()" alt="Guest invitation QR code"> }
-      <div>ROOM <strong>{{state().roomCode}}</strong></div>
-      @if (invite(); as url) {
-        <a [href]="url" target="_blank" rel="noreferrer">{{url}}</a>
-        @if (guestQr()) { <a [href]="guestQr()" download="nmtv-party.png">Save QR</a> }
-        <button class="retro-button active" (click)="shareInvite()">{{ copied() ? 'Link copied' : 'Share invitation' }}</button>
-      }
-      <button class="retro-button" (click)="modal.close()">Back to party</button>
-    </section>
+    <h1 id="handset-dialog-title">Invite friends</h1>
+    <app-party-invite-details [qr]="guestQr()" [code]="state().roomCode" [url]="invite()" />
+    <div class="nmtv-dialog-actions">
+      <button class="nmtv-dialog-action" (click)="modal.close()">Back to party</button>
+      <button class="nmtv-dialog-action nmtv-dialog-action--primary" [disabled]="!invite()" (click)="shareInvite()">Share invitation</button>
+    </div>
+    <app-copy-feedback [shown]="copied()" />
   } @else {
-    <h1>{{prompt() === 'disconnect' ? 'Disconnect phone?' : mode() === 'lobby' ? 'Leave lobby?' : 'End party?'}}</h1>
+    <h1 id="handset-dialog-title">{{prompt() === 'disconnect' ? 'Disconnect phone?' : mode() === 'lobby' ? 'Leave lobby?' : 'End party?'}}</h1>
     <p>{{prompt() === 'disconnect' ? (mode() === 'off' ? 'Pair again to use the remote.' : 'Playback on the TV will continue.') : 'This will end the party for everyone.'}}</p>
-    <div class="row"><button class="retro-button" (click)="modal.close()">Cancel</button>
-    <button class="retro-button" [class.gold]="prompt() === 'disconnect'" [class.end-party]="prompt() === 'end'"
-      (click)="confirmExit(); modal.close()">{{prompt() === 'end' ? 'End Party' : 'Confirm'}}</button></div>
+    <div class="nmtv-dialog-actions">
+      <button class="nmtv-dialog-action" autofocus (click)="modal.close()">Cancel</button>
+      <button class="nmtv-dialog-action nmtv-dialog-action--destructive" (click)="confirmExit(); modal.close()">
+        {{prompt() === 'disconnect' ? 'Disconnect phone' : 'End party for everyone'}}
+      </button>
+    </div>
   }
 </dialog>
 <app-about-modal #about />

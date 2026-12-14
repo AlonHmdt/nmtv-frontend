@@ -12,10 +12,15 @@ describe('Guest exit', () => {
     const root: HTMLElement = fixture.nativeElement;
     const leave = root.querySelector<HTMLButtonElement>('.leave')!;
     const dialog = root.querySelector('dialog')!;
-    const [stay, confirm] = Array.from(dialog.querySelectorAll('button'));
+    const close = dialog.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+    const [stay, confirm] = Array.from(dialog.querySelectorAll<HTMLButtonElement>(':scope > div > button'));
     leave.click();
     expect(dialog.open).toBeTrue();
     stay.click();
+    expect(dialog.open).toBeFalse();
+    expect(confirmed).not.toHaveBeenCalled();
+    leave.click();
+    close.click();
     expect(dialog.open).toBeFalse();
     expect(confirmed).not.toHaveBeenCalled();
     leave.click();

@@ -3,9 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject } from 'rxjs';
 import { HelpersService } from '../services/helpers.service';
 import { QueueService } from '../services/queue.service';
+import { PlaybackNotice } from './protocol';
 import { RemoteService } from './remote.service';
-
-export type PlaybackNotice = 'fullscreen' | 'sound' | 'play';
 
 type WebKitDocument = Document & {
   webkitFullscreenElement?: Element;

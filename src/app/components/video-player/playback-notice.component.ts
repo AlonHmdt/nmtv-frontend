@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, effect, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output } from '@angular/core';
 import { PlaybackRemoteService } from '../../remote/playback-remote.service';
+import { PLAYBACK_CONFIRMATION_TEXT, remoteConfirmKey } from '../../remote/protocol';
+import { RemoteService } from '../../remote/remote.service';
 import { ModalStateService } from '../../services/modal-state.service';
 import { VideoPlayerControlService } from '../../services/video-player-control.service';
 import { isBackKey } from '../../utils/tv-platform.utils';
@@ -10,7 +12,7 @@ import { isBackKey } from '../../utils/tv-platform.utils';
   template: `
     @if (playback.notice(); as notice) {
       <button type="button" [class.blocked]="notice === 'play'" (click)="confirm()" aria-live="polite">
-        Press <kbd>Enter</kbd> {{ notice === 'fullscreen' ? 'for fullscreen' : notice === 'sound' ? 'for sound' : 'to play' }}
+        Press <kbd class="nmtv-key-label">{{confirmKey()}}</kbd> {{confirmationText[notice]}}
       </button>
     }
   `,
@@ -23,7 +25,6 @@ import { isBackKey } from '../../utils/tv-platform.utils';
       letter-spacing: 1px; text-shadow: 2px 2px #0008; animation: notice-fade 10s ease forwards;
     }
     button:focus-visible { outline: 2px solid white; }
-    kbd { font: inherit; color: inherit; background: transparent; padding: 0; }
     @media (max-width:1024px) { button { bottom: 40px; font-size: 20px; } }
     button.blocked { top: 50%; bottom: auto; transform: translate(-50%,-50%); animation: none; }
     @keyframes notice-fade { 0%,100% { opacity: 0 } 5%,90% { opacity: 1 } }
@@ -33,6 +34,9 @@ import { isBackKey } from '../../utils/tv-platform.utils';
 export class PlaybackNoticeComponent {
   readonly playback = inject(PlaybackRemoteService);
   readonly resume = output<'play' | 'sound'>();
+  private readonly remote = inject(RemoteService);
+  protected readonly confirmKey = computed(() => remoteConfirmKey(this.remote.state().device));
+  protected readonly confirmationText = PLAYBACK_CONFIRMATION_TEXT;
   private readonly modal = inject(ModalStateService);
   private readonly controls = inject(VideoPlayerControlService);
 

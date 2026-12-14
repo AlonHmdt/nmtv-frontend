@@ -10,28 +10,26 @@ import { RemoteService } from './remote.service';
 @Component({
   selector: 'app-remote-extras',
   template: `
-    <dialog #setup class="vintage-texture-bg" aria-labelledby="setup-title" (close)="clearSetup()">
+    <dialog #setup class="vintage-texture-bg nmtv-dialog nmtv-dialog--padded" aria-labelledby="setup-title" (close)="clearSetup()">
+      <button type="button" class="nmtv-dialog-close" aria-label="Close" (click)="setup.close()"></button>
       <small>ANDROID TV · SETUP</small>
       <h1 id="setup-title">Get NMTV on your TV</h1>
       <p>Open Downloader on your Android TV or Fire TV and enter</p>
-      <div class="code">nmtv.online/apk</div>
+      <code>nmtv.online/apk</code>
       <p>Review the download and confirm installation on the TV. Only install the app if you trust its source.</p>
-      <button class="retro-button" autofocus (click)="setup.close()">Back to NMTV</button>
+      <button type="button" class="nmtv-dialog-action" autofocus (click)="setup.close()">Back to NMTV</button>
     </dialog>
   `,
   styles: [`
     dialog {
       margin:auto; color:#fff; text-align:center; font:600 18px 'Roboto Mono', monospace;
-      max-width:min(92vw,540px); padding:36px; border:6px solid #171717; border-radius:24px;
-      box-shadow:inset 2px 2px 3px #fff2,0 12px 60px #0008
+      max-width:min(92vw,540px); padding:36px clamp(16px,5vw,36px) 28px;
     }
     dialog::backdrop {background:#000b}
     small {color:#ccc; letter-spacing:2px}
     h1 {font-size:26px; margin-top:10px}
     p {color:#ccc; line-height:1.6; font-size:16px; margin:20px auto}
-    .code {font-size:26px; color:#8eff9b; background:#0d140e; border-radius:10px; padding:16px}
-    button {font:inherit; min-height:48px; padding-inline:20px}
-    button:focus {outline:2px solid #efcf82; outline-offset:4px}
+    code {display:block; font:700 clamp(16px,5vw,26px)/1.4 'Roboto Mono',monospace; color:#eee; background:#151515; border-radius:8px; padding:12px}
   `]
 })
 export class RemoteExtras {

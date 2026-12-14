@@ -6,12 +6,13 @@ import { Component, output } from '@angular/core';
     <button class="leave" aria-haspopup="dialog" (click)="confirmation.showModal()">
       <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Leave party
     </button>
-    <dialog #confirmation class="vintage-texture-bg" aria-labelledby="leave-title" aria-describedby="leave-description">
+    <dialog #confirmation class="vintage-texture-bg nmtv-dialog nmtv-dialog--padded" aria-labelledby="leave-title" aria-describedby="leave-description">
+      <button class="nmtv-dialog-close" type="button" aria-label="Close" (click)="confirmation.close()"></button>
       <h2 id="leave-title">Leave the party?</h2>
       <p id="leave-description">You’ll return to the power screen.<br>The party will keep going.</p>
-      <div>
-        <button class="retro-button" autofocus (click)="confirmation.close()">Stay</button>
-        <button class="retro-button" (click)="confirmation.close(); confirmed.emit()">Leave party</button>
+      <div class="nmtv-dialog-actions">
+        <button class="nmtv-dialog-action" autofocus (click)="confirmation.close()">Stay</button>
+        <button class="nmtv-dialog-action nmtv-dialog-action--destructive" (click)="confirmation.close(); confirmed.emit()">Leave party</button>
       </div>
     </dialog>
   `,
@@ -36,13 +37,6 @@ import { Component, output } from '@angular/core';
     dialog::backdrop { background:#030303b8; }
     h2 { font-size:21px; margin:0 0 14px; }
     p { font-size:13px; line-height:1.65; color:#c8c8c8; margin:0 0 22px; }
-    div { display:flex; gap:11px; }
-    dialog button {
-      flex:1; min-height:49px; font:700 12px 'Roboto Mono',monospace; color:#eee; text-transform:uppercase;
-    }
-    dialog button:last-child {
-      background:linear-gradient(#b64239,#85271f); color:#fff; border:1px solid #541811;
-    }
   `]
 })
 export class GuestExitComponent {

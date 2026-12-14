@@ -27,6 +27,8 @@ import {
   ViewChild,
 } from '@angular/core';
 import { ShareCornerComponent } from '../components/share-corner/share-corner.component';
+import { CopyFeedbackComponent, createCopyFeedback } from '../components/copy-feedback/copy-feedback.component';
+import { PartyInviteDetailsComponent } from '../components/party-invite/party-invite-details.component';
 import { SupportCornerComponent } from '../components/support-corner/support-corner.component';
 import { ChannelSelectorComponent } from '../components/channel-selector/channel-selector.component';
 import { OldTVEffect } from '../components/video-player/tv-static-effect';
@@ -45,7 +47,7 @@ const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
 type ExitAction = Extract<RemoteAction, 'partyEnd' | 'powerOff' | 'watch'>;
 
 @Component({
-  standalone: true, imports:[RemotePress, ExpandLyrics, GuestExitComponent, PlaybackOverlayComponent, PlaybackNoticeComponent, RotatePhone, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent],
+  standalone: true, imports:[RemotePress, ExpandLyrics, GuestExitComponent, PlaybackOverlayComponent, PlaybackNoticeComponent, RotatePhone, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
   styleUrls: ['../../styles/_broadcast-brand.scss', './party.component.scss', './party-banners.scss'],
@@ -82,6 +84,8 @@ export class PartyComponent implements OnInit, OnDestroy {
     return this.host && this.phone.enabled && this.phone.paired() && this.phone.online();
   }
   notice = signal('');
+  private readonly copyFeedback = createCopyFeedback();
+  readonly inviteCopied = this.copyFeedback.visible;
   readonly joinBursts = signal<number[]>([]);
   finishJoinBurst(id: number) {
     this.joinBursts.update(bursts => bursts.filter(burst => burst !== id));
@@ -858,7 +862,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       }
       else if (navigator.clipboard) {
         await navigator.clipboard.writeText(url);
-        this.notice.set('Link copied');
+        if (this.panel() === 'invite') this.copyFeedback.show();
       } else this.openPanel('invite');
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) this.failed(error);
@@ -866,10 +870,17 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
   openPanel(panel: 'invite' | 'exit' | 'refresh') {
     if (!this.panel()) this.returnFocus = document.activeElement as HTMLElement;
+    this.copyFeedback.reset();
     this.panel.set(panel);
-    setTimeout(() => document.querySelector<HTMLButtonElement>('.dialog button')?.focus());
+    setTimeout(() => {
+      const dialog = document.querySelector('.dialog');
+      const initial = dialog?.querySelector<HTMLButtonElement>('[data-dialog-focus]')
+        ?? dialog?.querySelector<HTMLButtonElement>('.nmtv-dialog-close');
+      initial?.focus();
+    });
   }
   closePanel() {
+    this.copyFeedback.reset();
     this.panel.set(null);
     setTimeout(() => this.returnFocus?.focus());
   }

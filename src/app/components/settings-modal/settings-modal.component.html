@@ -4,16 +4,11 @@
   <div class="modal-overlay" (click)="close()"></div>
 
   <!-- Modal Content -->
-  <div class="modal-content vintage-texture-bg retro-border retro-shadow-bevel" (click)="$event.stopPropagation()">
+  <div class="modal-content vintage-texture-bg nmtv-dialog" (click)="$event.stopPropagation()">
     <!-- Header -->
-    <div class="modal-header">
+    <div class="modal-header nmtv-dialog-heading nmtv-dialog-heading--start">
       <h2>🛠️ Mix Master</h2>
-      <button class="close-button retro-round-button" (click)="close()">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="4" y1="4" x2="16" y2="16" />
-          <line x1="16" y1="4" x2="4" y2="16" />
-        </svg>
-      </button>
+      <button class="nmtv-dialog-close" type="button" aria-label="Close" (click)="close()"></button>
     </div>
 
     <!-- Channel Tabs -->
@@ -59,20 +54,19 @@
           } @else {
           <div class="playlists-list">
             @for (playlist of currentPlaylists(); track playlist.id) {
-            <div class="playlist-item">
+            <div class="playlist-item nmtv-playlist-row">
               <div class="playlist-info">
                 <span class="playlist-icon">📋</span>
                 <div class="playlist-details">
-                  <span class="playlist-name">{{ playlist.name }}</span>
+                  <span class="playlist-name nmtv-playlist-name">{{ playlist.name }}</span>
                   <a [href]="'https://www.youtube.com/playlist?list=' + playlist.id" target="_blank"
                     class="playlist-link">
                     View on YouTube ↗
                   </a>
                 </div>
               </div>
-              <button class="delete-button" (click)="removePlaylist(playlist.id)" title="Remove playlist">
-                🗑️
-              </button>
+              <button type="button" class="nmtv-playlist-remove"
+                [attr.aria-label]="'Remove playlist: ' + playlist.name" (click)="removePlaylist(playlist.id)"></button>
             </div>
             }
           </div>
@@ -116,8 +110,9 @@
     </div>
 
     <!-- Modal Footer with Apply Button -->
-    <div class="modal-footer">
-      <button class="apply-button" (click)="applyChanges()" [disabled]="isApplying()">
+    <div class="modal-footer nmtv-dialog-actions">
+      <button type="button" class="nmtv-dialog-action" (click)="close()">Close</button>
+      <button type="button" class="apply-button nmtv-dialog-action nmtv-dialog-action--primary" (click)="applyChanges()" [disabled]="isApplying()">
         @if (isApplying()) {
         <span class="spinner">⏳</span>
         <span>Applying Changes...</span>

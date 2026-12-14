@@ -1,34 +1,23 @@
 @if (isOpen()) {
 <div class="modal-backdrop" (click)="close()">
-    <div class="modal-content vintage-texture-bg retro-border retro-shadow-bevel" (click)="$event.stopPropagation()">
-        <button class="close-button retro-round-button" (click)="close()" aria-label="Close modal">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="4" y1="4" x2="16" y2="16" />
-                <line x1="16" y1="4" x2="4" y2="16" />
-            </svg>
-        </button>
+    <div class="modal-content vintage-texture-bg nmtv-dialog" (click)="$event.stopPropagation()">
+        <button class="nmtv-dialog-close" type="button" aria-label="Close" (click)="close()"></button>
 
-        <div class="modal-header">
+        <div class="modal-header nmtv-dialog-heading">
             <h2>{{ currentView() === 'instructions' ? 'INSTALLATION' : 'GET THE APP' }}</h2>
         </div>
 
         <div class="modal-body retro-inset-panel">
             @if (currentView() === 'menu') {
-            <div class="install-options">
-                <button class="install-option retro-button" (click)="selectThisDevice()">
-                    <i class="bi bi-phone option-icon"></i>
-                    <div class="option-text">
-                        <span class="option-title">Install on this device</span>
-                        <span class="option-desc">Add NMTV to your home screen</span>
-                    </div>
+            <div class="nmtv-dialog-choices">
+                <button type="button" class="nmtv-dialog-action nmtv-dialog-choice" (click)="selectThisDevice()">
+                    <i class="bi bi-phone" aria-hidden="true"></i>
+                    <span>Install on this device<span class="nmtv-dialog-choice-description">Add NMTV to your home screen.</span></span>
                 </button>
 
-                <button class="install-option retro-button" (click)="selectAndroidTV()">
-                    <i class="bi bi-tv option-icon"></i>
-                    <div class="option-text">
-                        <span class="option-title">Download for Android TV</span>
-                        <span class="option-desc">Get the APK for your TV</span>
-                    </div>
+                <button type="button" class="nmtv-dialog-action nmtv-dialog-choice" (click)="selectAndroidTV()">
+                    <i class="bi bi-tv" aria-hidden="true"></i>
+                    <span>Download for Android TV<span class="nmtv-dialog-choice-description">Get the APK for your TV.</span></span>
                 </button>
             </div>
             }

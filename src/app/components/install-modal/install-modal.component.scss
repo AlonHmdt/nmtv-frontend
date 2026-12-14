@@ -35,35 +35,6 @@
     }
 }
 
-.close-button {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    width: 36px;
-    height: 36px;
-    // Base styles handled by .retro-round-button
-    z-index: 10;
-
-    svg {
-        width: 18px;
-        height: 18px;
-        filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
-    }
-
-    @media #{$mobile-and-tablet-portrait} {
-        width: 30px;
-        height: 30px;
-        border-width: 2px;
-        top: 12px;
-        right: 12px;
-
-        svg {
-            width: 14px;
-            height: 14px;
-        }
-    }
-}
-
 .modal-header {
     padding: 24px;
     text-align: center;
@@ -158,76 +129,6 @@
             margin: 0;
             font-size: 13px;
             color: #ccc;
-        }
-    }
-}
-
-// Install options menu
-.install-options {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.install-option {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px;
-    text-align: left;
-    width: 100%;
-
-    .option-icon {
-        font-size: 24px;
-        color: #FFDD00;
-        flex-shrink: 0;
-    }
-
-    .option-text {
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-        min-width: 0;
-    }
-
-    .option-title {
-        font-size: 14px;
-        font-weight: 600;
-        color: #fff;
-    }
-
-    .option-desc {
-        font-size: 12px;
-        color: #999;
-        margin-top: 2px;
-    }
-
-    .option-arrow {
-        font-size: 16px;
-        color: #666;
-        flex-shrink: 0;
-    }
-
-    &:hover {
-        .option-arrow {
-            color: #FFDD00;
-        }
-    }
-
-    @media #{$mobile-and-tablet-portrait} {
-        padding: 12px;
-        gap: 12px;
-
-        .option-icon {
-            font-size: 20px;
-        }
-
-        .option-title {
-            font-size: 13px;
-        }
-
-        .option-desc {
-            font-size: 11px;
         }
     }
 }

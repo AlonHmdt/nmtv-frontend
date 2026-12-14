@@ -7,7 +7,7 @@ import { RemoteService } from './remote.service';
 @Component({
   selector: 'app-remote-mix',
   template: `
-    <h2><i class="bi bi-tools" aria-hidden="true"></i> Mix Master</h2>
+    <h2 id="handset-dialog-title"><i class="bi bi-tools" aria-hidden="true"></i> Mix Master</h2>
     <p>Mix public YouTube playlists into a channel on this TV.</p>
     <label>Channel
       <select #picker [disabled]="pending()" (change)="select(picker.value)">
@@ -19,10 +19,10 @@ import { RemoteService } from './remote.service';
     @if (items(); as ids) {
       <strong>Your playlists · {{ids.length}} / 5</strong>
       @for (id of ids; track $index) {
-        <div class="item">
-          <span>{{names.get(id) || id}}</span>
-          <button class="retro-button" [disabled]="pending()" [attr.aria-label]="'Remove ' + (names.get(id) || id)"
-              (click)="remove(id)">×</button>
+        <div class="item nmtv-playlist-row">
+          <span class="nmtv-playlist-name" [title]="names.get(id) || id">{{names.get(id) || id}}</span>
+          <button type="button" class="nmtv-playlist-remove" [disabled]="pending()"
+            [attr.aria-label]="'Remove playlist: ' + (names.get(id) || id)" (click)="remove(id)"></button>
         </div>
       } @empty { <div class="item">No playlists yet</div> }
       @if (ids.length < 5) {
@@ -38,9 +38,9 @@ import { RemoteService } from './remote.service';
     <small role="status" [class.error]="warning()">{{warning() ||
       (pending() === 'mixRead' ? 'Loading playlists…' : pending() === 'mixSave' ?
         'Checking playlists on your TV…' : 'Up to 100 videos per playlist.')}}</small>
-    <div class="actions">
-      <button class="retro-button" [disabled]="pending() === 'mixSave'" (click)="done.emit()">Cancel</button>
-      <button class="retro-button gold" [disabled]="pending() || !items()" (click)="apply()">Apply changes</button>
+    <div class="nmtv-dialog-actions">
+      <button class="nmtv-dialog-action" [disabled]="pending() === 'mixSave'" (click)="done.emit()">Cancel</button>
+      <button class="nmtv-dialog-action nmtv-dialog-action--primary" [disabled]="pending() || !items()" (click)="apply()">Apply changes</button>
     </div>
   `,
   styles: [`
@@ -55,14 +55,11 @@ import { RemoteService } from './remote.service';
     input::placeholder {font-size:12px}
     select {display:block; width:100%; margin-top:6px}
     div {display:flex; gap:6px; align-items:center}
-    .item {padding-left:10px; background:#151515; border-radius:6px; justify-content:space-between; min-height:46px}
+    .item:not(.nmtv-playlist-row) {padding-left:10px; min-height:46px}
     span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
     button {font:inherit; min-width:44px; min-height:44px; padding-inline:10px; cursor:pointer}
     button:disabled {opacity:.55}
     button:focus-visible {outline:2px solid #8eff97}
-    .item button {font-size:20px}
-    .actions {justify-content:space-between; font-size:12px; text-transform:uppercase}
-    .gold {color:#eed38c; border:1px solid #796338}
     .error {color:#ffb5a7}
   `]
 })

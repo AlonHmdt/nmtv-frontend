@@ -135,6 +135,7 @@ footer small::before {content:''; display:inline-block; width:7px; height:7px; b
 h1 {font-size:21px; letter-spacing:-.8px; margin-top:12px;}
 p {font-size:14px; font-weight:400; line-height:1.55; color:#ccc; margin:10px auto 24px; max-width:270px;}
 .digits {font-size:32px; letter-spacing:7px; margin:18px auto; padding-left:25px;}
+.waiting .nmtv-pairing-code {margin-block:18px;}
 .waiting button {width:100%; margin-top:16px;}
 .party {
   padding:clamp(10px,2dvh,18px); gap:var(--gap);
@@ -144,10 +145,10 @@ p {font-size:14px; font-weight:400; line-height:1.55; color:#ccc; margin:10px au
 }
 .room {
   display:flex; align-items:center; justify-content:space-evenly; gap:10px; flex:1;
-  img {width:min(40%,16dvh); border-radius:6px;}
+  img {width:min(40%,16dvh); }
   strong {display:block; color:#badca5; font-size:clamp(18px,5vw,23px); letter-spacing:2px; margin-top:5px;}
 }
-.guest-qr {width:min(100%,36dvh); margin:auto; border-radius:8px;}
+.guest-qr {width:min(100%,36dvh); margin:auto;}
 .choices {display:grid; gap:var(--gap); flex:1; grid-template-rows:1fr 1fr;}
 .option {
   display:flex; align-items:center; gap:12px; padding:5px 12px;
@@ -187,21 +188,11 @@ dialog::backdrop {background:#000c;}
   .party-key {min-height:clamp(44px,7dvh,68px);color:#ecd390; border:1px solid #706148; span {font-size:19px;}}
   .tools button {
     flex-direction:column; gap:1px; font-size:10px; letter-spacing:1px;
-    color:#ccc; min-height:clamp(38px,6dvh,50px); background:linear-gradient(145deg,#444,#333);
+    min-height:clamp(38px,6dvh,50px);
     i {font-size:16px;}
+    &:not(.display-key):not(.nmtv-toggle-key) {background:linear-gradient(145deg,#444,#333);}
   }
-  .tools .display-key {
-    background:linear-gradient(145deg,#2a2a2a,#222);
-    &::after {
-      content:''; position:absolute; top:6px; right:6px; width:6px; height:6px;
-      border-radius:50%; background:#111; box-shadow:inset 1px 1px 1px #0008;
-      transition:background .2s,box-shadow .2s;
-    }
-    &[aria-pressed=true] {
-      color:white; background:linear-gradient(145deg,#333,#222);
-      &::after {background:#0f0; box-shadow:0 0 6px #0f0;}
-    }
-  }
+
 }
 
 @media(max-height:710px) {

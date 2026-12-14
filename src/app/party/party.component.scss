@@ -1,3 +1,4 @@
+@use '../../styles/vote-key' as *;
 @use '../../styles/breakpoints' as *;
 
 $option-a: #ffac80;
@@ -16,7 +17,9 @@ $option-b: #a6bdf1;
 .guest-other-choice strong {display:block;margin-top:3px}
 .guest-winner-votes {font-weight:bold}
 [hidden] {display:none!important}
-.party button:focus-visible,.party a:focus-visible,.party input:focus-visible {outline:3px solid #ffd166;outline-offset:3px}
+.party button:not(.nmtv-dialog-action):not(.nmtv-dialog-close):focus-visible,
+.party a:focus-visible,
+.party input:focus-visible {outline:3px solid #ffd166;outline-offset:3px}
 .party button:disabled {opacity:.5;cursor:default}
 .lobby-stage,.guest-stage {min-height:100vh;min-height:100dvh;box-sizing:border-box;display:grid;align-items:center;justify-items:center;padding:3rem 1rem}
 .lobby-stage {position:relative;z-index:2;pointer-events:none}
@@ -24,7 +27,7 @@ $option-b: #a6bdf1;
 .lobby-card {pointer-events:auto;place-items:center;width:min(88vw,345px)}
 .lobby-card h1,.dialog h2,.guest-remote h2,.guest-remote p {margin:0}
 .lobby-card h1,.dialog h2 {font:bold clamp(18px,2.7vh,24px) 'Roboto Mono',monospace}
-.lobby-qr,.dialog-qr {width:min(48vw,29vh,190px);height:auto;border-radius:4px;image-rendering:pixelated}
+.lobby-qr {width:min(48vw,29vh,190px)}
 .host {
   --party-join-qr-size: 80px;
 }
@@ -54,10 +57,6 @@ $option-b: #a6bdf1;
     box-sizing: border-box;
     width: var(--party-join-qr-size);
     height: var(--party-join-qr-size);
-    padding: 3px;
-    border-radius: 3px;
-    background: #fff;
-    image-rendering: pixelated;
   }
 }
 
@@ -93,31 +92,9 @@ $option-b: #a6bdf1;
 .ballot-head h3,.guest-result h3 {margin:0;font-size:14px}
 .choices {display:grid;gap:9px;padding:10px}
 .choice {
-  display:flex;
-  align-items:center;
-  text-align:left;
-  gap:12px;
-  min-height:60px;
-  width:100%;
-  padding:10px 12px;
-  background:linear-gradient(#414141,#292929);
-  color:#eee;
-  font:700 14px/1.35 'Roboto Mono',monospace;
-  overflow-wrap:anywhere;
-  border:1px solid #565656;
-  border-radius:6px;
-  box-shadow:inset 0 1px #ffffff25,0 3px #10120e;
-  cursor:pointer;
+  @include vote-key;
+  --vote-key-height: 60px;
 }
-.choice b {font-size:17px;flex:none}
-.choice.active {
-  background:#232c1a;
-  color:#b8c5a2;
-  border-color:#b8c5a2;
-  box-shadow:inset 0 2px 4px #10120e;
-}
-.choice:active {transform:translateY(2px)}
-.choice strong {margin-left:auto;font-size:18px}
 .guest .corner-actions {filter:grayscale(1)}
 .receipt {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#ccc}
 .receipt button {font:inherit;background:none;color:inherit;border:0;text-decoration:underline;cursor:pointer}
@@ -180,13 +157,6 @@ $option-b: #a6bdf1;
   letter-spacing: normal;
 }
 .ballot-option:last-child b {color:$option-b}
-.choice b {
-  background: #b8c5a2;
-  color: #232c1a;
-  padding: .15em .4em;
-  border-radius: 4px;
-  letter-spacing: normal;
-}
 .playing-next {
   .song,.title {font-size:clamp(21px,2.2vw,38px);font-weight:bold}
   .artist {font-size:clamp(16px,1.6vw,26px)}
@@ -206,8 +176,15 @@ $option-b: #a6bdf1;
   .host .notice {bottom:max(5%, calc(60px + env(safe-area-inset-bottom, 0px)))}
 }
 .backdrop {position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:12px;z-index:1005}
-.dialog {width:min(90vw,24rem);max-height:94vh;max-height:94dvh;overflow:auto;text-align:center}
-.dialog p {margin:0}.dialog img,.dialog .room-code {justify-self:center}.dialog a {color:#edd999;overflow-wrap:anywhere;font-size:13px}
+.dialog {position:relative;width:min(90vw,24rem);max-height:94vh;max-height:94dvh;overflow:auto;text-align:center}
+.dialog p {margin:0}
+.exit-dialog {
+  gap:0;
+  padding:22px 20px 20px;
+
+  h2 {padding-inline:36px; font-size:clamp(18px,2.7vh,21px); line-height:1.25;}
+  p {margin:9px 0 18px; color:#c5c5c5; font-size:14px; line-height:1.5;}
+}
 @media(max-width:650px) and (orientation:portrait) { .lobby-stage {padding:135px 12px 65px}.guest-stage {align-content:start} }
 
 .install-hint {color:#e2d9bf; font-size:12px; line-height:1.5;}
@@ -247,36 +224,11 @@ $option-b: #a6bdf1;
     .ballot-head {margin-top:clamp(0px,4dvh - 24px,12px)}
     .choices {gap:17px;padding:13px 12px 18px}
     .choice {
-      min-height:clamp(62px,9dvh,86px);
-      border:1px solid #191919;
-      border-radius:22px;
-      position:relative;
-      padding:10px 36px 10px 16px;
-      font-size:14px;
-      gap:14px;
-      color:#eee;
-      background:linear-gradient(#494949,#343434 55%,#303030);
-      box-shadow:inset 0 2px 3px #ffffff30,inset 0 -2px 3px #0004,0 5px #212121,0 7px 3px #000;
-      transition:transform 80ms,box-shadow 80ms;
+      --vote-key-height: clamp(62px, 9dvh, 86px);
+      --vote-letter-size: 24px;
+      min-height: var(--vote-key-height);
+      padding-inline: 14px;
     }
-    .choice:first-child {--key-ink:#{$option-a}}
-    .choice:nth-child(2) {--key-ink:#{$option-b}}
-    .choice b {
-      padding:0 14px 0 2px;
-      border-radius:0;
-      border-right:1px solid #ffffff30;
-      background:none;
-      color:var(--key-ink);
-      font-size:26px;
-      line-height:1.25;
-      text-shadow:0 2px #171717;
-    }
-    .choice:active,.choice.active {
-      transform:translateY(4px);
-      background:#292929;
-      box-shadow:inset 0 3px 6px #0009,0 2px #111;
-    }
-    .choice strong {position:absolute;right:12px;color:var(--key-ink);text-shadow:0 0 8px currentColor}
     .song-lyrics iframe {height:clamp(240px,65dvh,680px)}
   }
 }

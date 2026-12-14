@@ -1,0 +1,289 @@
+.nmtv-dialog.vintage-texture-bg {
+  border: 4px solid #181818;
+  border-radius: 20px;
+  box-shadow: inset 0 1px 2px #ffffff24, 0 16px 42px #000a;
+}
+
+.nmtv-dialog .nmtv-dialog-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  cursor: pointer;
+
+  &::before, &::after {
+    content: '';
+    grid-area: 1 / 1;
+    pointer-events: none;
+  }
+
+  &::before {
+    width: 32px;
+    height: 32px;
+    box-sizing: border-box;
+    border: 1px solid #ffffff52;
+    border-radius: 50%;
+    background: #151515;
+  }
+
+  &::after {
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    clip-path: polygon(17% 0, 50% 33%, 83% 0, 100% 17%, 67% 50%, 100% 83%, 83% 100%, 50% 67%, 17% 100%, 0 83%, 33% 50%, 0 17%);
+  }
+
+  &:hover::before { background: #303030; }
+  &:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+}
+
+.nmtv-dialog .nmtv-dialog-heading {
+  min-height: 48px;
+  padding-inline: 52px;
+}
+
+.nmtv-dialog .nmtv-dialog-heading--start {
+  padding-inline-start: 16px;
+}
+
+.nmtv-dialog.nmtv-dialog--padded {
+  padding-top: 56px;
+}
+
+.nmtv-dialog.nmtv-dialog--invite.vintage-texture-bg {
+  gap: 10px;
+  padding: 22px 16px 16px;
+
+  > h1, > h2 {
+    margin: 0;
+    padding-inline: 36px;
+  }
+}
+
+.nmtv-dialog .nmtv-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+
+  > .nmtv-dialog-action { flex: 1 1 112px; }
+}
+
+.nmtv-dialog .nmtv-dialog-actions--stacked {
+  flex-direction: column;
+
+  > .nmtv-dialog-action { flex: 0 0 auto; }
+}
+
+.nmtv-dialog .nmtv-dialog-choices {
+  display: grid;
+  gap: 8px;
+}
+
+.nmtv-dialog .nmtv-dialog-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  padding: 9px 12px;
+  border: 1px solid #5a5a5a;
+  border-radius: 8px;
+  background: linear-gradient(#414141, #2e2e2e);
+  box-shadow: inset 0 1px #ffffff24, 0 2px 0 #111;
+  color: #f2f2ee;
+  font: 700 12px/1.35 'Roboto Mono', monospace;
+  text-align: center;
+  text-transform: none;
+  cursor: pointer;
+
+  &.nmtv-dialog-action--primary {
+    border-color: #b29541;
+    background: linear-gradient(#efce70, #c4a344);
+    color: #221a0a;
+  }
+
+  &.nmtv-dialog-action--destructive {
+    border-color: #a15a55;
+    background: linear-gradient(#8d3c36, #6c2925);
+    color: #fff4f0;
+  }
+
+  &:hover:not(:disabled) { filter: brightness(1.12); }
+  &:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: inset 0 2px 4px #0006;
+  }
+  &:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  &:disabled { opacity: .5; cursor: default; }
+}
+
+.nmtv-dialog .nmtv-dialog-action.nmtv-dialog-choice {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 58px;
+  padding: 9px 11px;
+  text-align: start;
+
+  > i {
+    justify-self: center;
+    color: #efce70;
+    font-size: 19px;
+  }
+
+  .nmtv-dialog-choice-description {
+    display: block;
+    margin-top: 3px;
+    color: #c9c9c9;
+    font-size: 11px;
+    font-weight: 400;
+  }
+}
+
+.nmtv-toggle-key.retro-button,
+.tools .display-key.retro-button {
+  padding-right: 13px;
+  background: linear-gradient(145deg, #303030, #222);
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #101010;
+    box-shadow: inset 0 1px 2px #000b;
+  }
+
+  &[aria-pressed='true'] {
+    background: linear-gradient(145deg, #292929, #232323);
+    box-shadow: inset 0 3px 6px #000b, inset 0 -1px 1px #fff2;
+    color: #fff;
+
+    &::after { background: #0f0; box-shadow: 0 0 6px #0f0; }
+  }
+}
+
+.nmtv-playlist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid #383838;
+  border-radius: 8px;
+  background: #1a1a1a;
+  color: #eee;
+
+  .nmtv-playlist-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .nmtv-playlist-remove {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #414141;
+    border-radius: 8px;
+    background: #242424;
+    color: #ddd;
+    cursor: pointer;
+
+    &::before, &::after {
+      content: '';
+      grid-area: 1 / 1;
+    }
+
+    &::before {
+      box-sizing: border-box;
+      width: 10px;
+      height: 10px;
+      margin-top: 4px;
+      border: 1.5px solid currentColor;
+      border-top: 0;
+      border-radius: 0 0 2px 2px;
+    }
+
+    &::after {
+      width: 13px;
+      height: 5px;
+      margin-bottom: 10px;
+      background:
+        linear-gradient(currentColor, currentColor) center top / 5px 2px no-repeat,
+        linear-gradient(currentColor, currentColor) center bottom / 100% 1.5px no-repeat;
+    }
+
+    &:hover { background: #4c2424; border-color: #925152; color: #ffe2dd; }
+    &:disabled { opacity: .5; cursor: default; }
+  }
+}
+
+.nmtv-qr {
+  display: block;
+  height: auto;
+  box-sizing: border-box;
+  padding: 5px;
+  background: #fff;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+.nmtv-qr.nmtv-qr--compact { padding: 3px; }
+
+.nmtv-olive-display {
+  border: 4px solid #11140e;
+  border-radius: 8px;
+  background: #b8c5a2;
+  box-shadow: inset 2px 3px 8px #28321c55;
+  color: #232c1a;
+  font-family: 'Roboto Mono', monospace;
+}
+
+.nmtv-pairing-code {
+  display: grid;
+  place-items: center;
+  width: min(100%, 196px);
+  min-height: 52px;
+  margin-inline: auto;
+  padding: 8px 6px 8px 11px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .19em;
+}
+
+.nmtv-key-label {
+  display: inline-block;
+  padding: .03em .32em;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+}

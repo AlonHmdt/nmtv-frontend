@@ -22,15 +22,6 @@
     outline: 2px solid currentColor;
     outline-offset: -6px;
   }
-
-  &.copied {
-    color: #97d49a;
-
-    .corner-lamp {
-      border-color: #4d7e52;
-      background: #13351b;
-    }
-  }
 }
 
 .corner-lamp {
@@ -45,13 +36,4 @@
   box-shadow: 0 0 0 2px #12090b, 0 0 6px #641d2566;
   font-size: 12px;
   line-height: 1;
-}
-
-.corner-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

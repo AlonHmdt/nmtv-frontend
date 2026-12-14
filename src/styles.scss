@@ -1,4 +1,5 @@
 @use 'styles/power-portrait';
+@use 'styles/ui-kit';
 @use 'styles/breakpoints' as *;
 
 .corner-actions {
@@ -11,6 +12,18 @@
   display: grid;
   grid-template-columns: repeat(2, 44px);
   pointer-events: none;
+
+  app-share-corner {
+    position: relative;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .corner-copy-feedback {
+    position: absolute;
+    bottom: calc(100% - 2px);
+    left: 7px;
+  }
 
   app-support-corner {
     grid-column: 2;

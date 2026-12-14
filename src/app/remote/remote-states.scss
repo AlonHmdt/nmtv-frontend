@@ -1,3 +1,5 @@
+@use '../../styles/vote-key' as *;
+
 .keys {display:contents;}
 .reconnecting {
   header, .keys > * {opacity:.4; filter:grayscale(.8);}
@@ -11,22 +13,44 @@
   background:rgba(0,0,0,.54);
 }
 .tv-notice {
-  width:min(91%,358px); gap:12px; padding:20px 15px;
-  background:linear-gradient(155deg,#cbd6b8,#aebd98); color:#232c1a;
-  border:5px solid #11130f; border-radius:14px;
-  box-shadow:inset 2px 3px 7px #28321c66,0 1px 1px #fff4,0 12px 28px #000a;
-  font:600 clamp(12px,3.6vw,14px)/1.65 'Roboto Mono',monospace;
-  text-transform:none; text-align:left;
-  span {flex:1;}
-  strong {background:#29331e;color:#d1ddbc;padding:1px 4px;border-radius:3px;}
-  i:first-child {font-size:26px;}
-  i:last-child {font-size:14px;}
+  position:relative;
+  width:min(91%,358px);
+  font-size:clamp(12px,3.6vw,14px);
+  font-weight:600;
+  line-height:1.6;
+
+  button {
+    width:100%; gap:12px; padding:16px 15px;
+    text-transform:none; text-align:left;
+    &:focus-visible {outline-color:currentColor; outline-offset:-4px;}
+  }
+  #notice-text {flex:1;}
+  .bi-tv {font-size:26px;}
+  .notice-close {font-size:14px;}
+}
+.tv-confirmation {
+  width:min(87%,227px);
+  button {padding:12px 26px; text-align:center;}
+  .notice-heading {
+    display:block; margin-bottom:4px;
+    font-size:11px; text-transform:uppercase; letter-spacing:.07em;
+  }
+  .notice-close {position:absolute; top:8px; right:8px;}
 }
 @media (prefers-reduced-motion:no-preference) {
   .notice-shade {animation:dim-in .2s ease-out;}
   @keyframes dim-in {from {opacity:0;}}
 }
 dialog button {font-size:12px;}
+.install-chooser {
+  gap:0;
+  padding:22px 18px 16px;
+  text-align:start;
+
+  h1 {margin:0; padding-inline-end:36px; font-size:21px; line-height:1.25;}
+  p {margin:8px 0 16px; font-size:13px; line-height:1.5;}
+  .install-cancel {align-self:flex-end; margin-top:6px; padding-inline:5px;}
+}
 dialog .end-party {
   color:#ffb5a7;
   border:1px solid #ac5047;
@@ -34,25 +58,9 @@ dialog .end-party {
 }
 
 .playing .option {
-  text-transform:none; justify-content:flex-start; min-height:52px; padding:8px 13px;
-  color:#eee; font-size:13px; border-radius:16px; border:1px solid #191919;
-  background:linear-gradient(#494949,#343434 55%,#303030);
-  box-shadow:inset 0 2px 3px #ffffff30,0 4px #212121,0 6px 3px #000;
-  span {overflow-wrap:anywhere;}
-  strong {margin-left:auto;color:#ffac80;font-size:17px;}
-  &:last-child strong {color:#a6bdf1;}
-  &[aria-pressed=true] {
-    transform:translateY(3px);background:#292724;box-shadow:inset 0 4px 8px #000a,0 1px 1px #fff2;
-  }
+  @include vote-key;
 }
 .vote-receipt {
   display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#ddd;
   button {text-transform:none;text-decoration:underline;min-height:32px;padding:0 4px;}
-}
-.invite-sheet {
-  display:grid;gap:13px;align-items:center;
-  h1 {margin:0;}
-  .guest-qr {width:min(100%,29dvh,190px);border-radius:4px;}
-  strong {letter-spacing:2px;}
-  a {color:#edd999;overflow-wrap:anywhere;font-size:13px;}
 }

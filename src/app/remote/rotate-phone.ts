@@ -5,7 +5,7 @@ import { Component, DestroyRef, ElementRef, afterNextRender, inject, viewChild }
   template: `
     <dialog #prompt class="vintage-texture-bg" aria-labelledby="rotate-title" (cancel)="$event.preventDefault()">
       <section>
-        <div class="display">
+        <div class="display nmtv-olive-display">
           <svg viewBox="0 0 108 108" fill="none" stroke="currentColor" stroke-width="5"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 46Q10 16 39 10m-12-6 12 6-8 10M102 62Q98 92 69 98m12 6-12-6 8-10"/>

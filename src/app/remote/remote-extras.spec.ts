@@ -92,7 +92,7 @@ describe('Remote extras', () => {
     panel.remove(existing);
     const done = jasmine.createSpy('done');
     panel.done.subscribe(done);
-    phone.nativeElement.querySelector('.actions button').click();
+    phone.nativeElement.querySelector('.nmtv-dialog-actions button').click();
     expect(done).toHaveBeenCalledTimes(1);
     expect(store.getPlaylistIds(Channel.ROCK)).toEqual([existing]);
     expect(reload).not.toHaveBeenCalled();

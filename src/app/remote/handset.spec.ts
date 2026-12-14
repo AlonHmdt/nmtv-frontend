@@ -77,8 +77,21 @@ describe('Phone remote', () => {
     find('button.exit').click();
     view.detectChanges();
     expect(phone.send).not.toHaveBeenCalled();
-    find('dialog button.end-party').click();
+    find('dialog .nmtv-dialog-action--destructive').click();
     expect(phone.send).toHaveBeenCalledOnceWith('partyEnd', undefined);
+  });
+
+  it('labels TV confirmations with the key on the paired device', () => {
+    update({notice:'sound', device:'apk'});
+    expect(find('.tv-notice kbd').textContent).toBe('SELECT');
+    expect(find('#notice-text').textContent).toContain('On your TV');
+    update({device:'desktop'});
+    expect(find('.tv-notice kbd').textContent).toBe('ENTER');
+    update({notice:'setup'});
+    expect(find('.tv-notice kbd')).toBeNull();
+    find('.tv-notice button').click();
+    view.detectChanges();
+    expect(find('.tv-notice')).toBeNull();
   });
 
   it('keeps the controller inactive across an outage and accepts only Genius links', () => {

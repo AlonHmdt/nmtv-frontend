@@ -39,7 +39,7 @@ export class RemotePairingComponent {
       if (!dialog.open) dialog.showModal();
       const prompt = this.remote.prompt();
       if (prompt === 'confirm') this.fullscreen.set(false);
-      const selector = prompt === 'scan' && !this.qrFailed() ? '.close' : '[data-primary]';
+      const selector = prompt === 'scan' && !this.qrFailed() ? '.nmtv-dialog-close' : '[data-primary]';
       dialog.querySelector<HTMLButtonElement>(selector)?.focus();
     });
   }

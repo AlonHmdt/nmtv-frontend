@@ -12,54 +12,43 @@
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 12px;
   box-sizing: border-box;
   width: min(440px, 94vw);
   max-height: 94vh;
   overflow: auto;
-  padding: 20px;
-  border: 1px solid #414141;
-  border-radius: 12px;
+  padding: 22px 20px 20px;
   color: #fff;
   text-align: center;
   font-family: 'Roboto Mono', monospace;
 }
 
 .modal-content h2 {
-  margin: 0 30px;
-  font-size: clamp(16px, 3.5vh, 24px);
+  margin: 0 36px;
+  font-size: clamp(16px, 3.5vh, 21px);
+  line-height: 1.25;
 }
 
 .modal-content p {
-  margin: 0;
+  margin: 8px 0 0;
+  color: #c5c5c5;
   font-size: 13px;
+  line-height: 1.5;
 }
 
 .modal-content img {
   display: block;
+  margin-top: 16px;
   width: min(200px, 48vh);
-  background: #fff;
-  padding: 6px;
-  border-radius: 4px;
-  image-rendering: pixelated;
 }
 
 .modal-content code {
   max-width: 100%;
-  color: #ffdb87;
+  margin-top: 16px;
+  padding: 6px 10px;
+  border: 1px solid #353535;
+  border-radius: 6px;
+  background: #111;
+  color: #ddd;
   overflow-wrap: anywhere;
   font-size: 12px;
-}
-
-.close-button {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  font-size: 18px;
-  line-height: 1;
 }
