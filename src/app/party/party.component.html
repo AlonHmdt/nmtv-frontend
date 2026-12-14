@@ -128,7 +128,7 @@
             <div class="ballot-head"><h3>Pick the next clip</h3><span>{{room.phase==='paused'?'Paused':seconds()===null?'Voting open':seconds()+'s left'}}</span></div>
             <div class="choices retro-inset-panel">
               @for (title of room.options; track $index) {
-                <button class="choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||room.phase!=='open'" (click)="vote($index)">
+                <button data-haptic="vote" class="choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||room.phase!=='open'" (click)="vote($index)">
                   <b>{{$index===0?'A':'B'}}</b><span>{{title}}</span>@if(room.vote===$index){<strong>✓</strong>}
                 </button>
               }

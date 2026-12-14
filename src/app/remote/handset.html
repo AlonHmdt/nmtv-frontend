@@ -6,7 +6,7 @@
     <img src="/images/nmtv-logo-200.png" alt="NMTV">
     <strong>{{hosting ? 'PARTY HOST' : 'STEREO SOUND'}}</strong>
     @if (mode() !== 'pair' && mode() !== 'offline') {
-      <button class="power" aria-label="Power" (click)="mode() === 'off' ? send('powerOn') : showDialog('power')"><i aria-hidden="true" class="bi bi-power"></i></button>
+      <button data-haptic="power" class="power" aria-label="Power" (click)="mode() === 'off' ? send('powerOn') : showDialog('power')"><i aria-hidden="true" class="bi bi-power"></i></button>
     }
   </header>
   @if (mode() === 'pair' || mode() === 'offline' || mode() === 'off') {
@@ -23,7 +23,7 @@
       } @else if (mode() === 'off') {
         <i aria-hidden="true" class="bi bi-power"></i><h1>NMTV is off</h1>
         <p>Your remote stays paired for 10 minutes.</p>
-        <button class="retro-button active" (click)="send('powerOn')">Turn NMTV back on</button>
+        <button class="retro-button active" data-haptic="power" (click)="send('powerOn')">Turn NMTV back on</button>
         <button class="retro-button" (click)="watch()"><i class="bi bi-phone"></i>Watch on this phone</button>
         <small class="note">Watching here disconnects the remote.</small>
       } @else {
@@ -77,7 +77,7 @@
         } @else {
           <div class="choices" aria-live="polite">
             @for (offset of [0,1]; track offset) {
-              <button class="option" [disabled]="!state().ballot" [attr.aria-pressed]="state().vote === offset"
+              <button data-haptic="vote" class="option" [disabled]="!state().ballot" [attr.aria-pressed]="state().vote === offset"
                 (click)="vote(offset)">
                 <b>{{offset === 0 ? 'A' : 'B'}}</b>
                 <span>{{state().options?.[offset] || '—'}}</span>
@@ -189,7 +189,7 @@
     </button>
   </div>
 }
-<dialog #modal class="vintage-texture-bg" (close)="prompt.set('disconnect')">
+<dialog #modal appRemotePress class="vintage-texture-bg" (close)="prompt.set('disconnect')">
   @if (prompt() === 'share') {
     <h1>Share NMTV</h1>
     <input readonly [value]="shareUrl()" aria-label="NMTV link" (click)="link.select()" #link>
@@ -206,7 +206,7 @@
   } @else if (prompt() === 'power') {
     <h1>Turn off NMTV?</h1>
     <p>{{hosting ? 'This ends the party for everyone.' : 'Stop playback on the big screen.'}}</p>
-    <button class="retro-button gold" (click)="send('powerOff');modal.close()">Turn off · keep remote 10 min</button>
+    <button class="retro-button gold" data-haptic="power" (click)="send('powerOff');modal.close()">Turn off · keep remote 10 min</button>
     <button class="retro-button" (click)="watch(); modal.close()">Switch to this phone</button>
     <button class="plain" (click)="modal.close()">Cancel</button>
   } @else if (prompt() === 'invite') {

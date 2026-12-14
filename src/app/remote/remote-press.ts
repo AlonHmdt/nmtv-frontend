@@ -9,7 +9,16 @@ export class RemotePress {
   release(event: MouseEvent) {
     const key = event.target instanceof Element
       ? event.target.closest<HTMLElement>('button:enabled, summary, nav a') : null;
-    if (!key?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!key) return;
+    const kind = key.dataset['haptic'];
+    const duration = key.hasAttribute('data-rock') ? 10
+      : kind === 'vote' ? 25 : kind === 'power' ? 35 : 15;
+    try {
+      navigator.vibrate?.(duration);
+    } catch {
+      // Optional feedback must never interrupt the press animation.
+    }
+    if (!key.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const end = key.dataset['rock'];
     if (end === 'up' || end === 'down') {
       const tilt = {transform: `var(--${end}-tilt)`, boxShadow: `var(--${end}-shadow)`};
