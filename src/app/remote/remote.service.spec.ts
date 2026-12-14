@@ -162,9 +162,15 @@ describe('Remote pairing', () => {
       const next = Socket.all[1];
       next.open();
       expect(next.sent).toEqual([{type: 'resume', token: 'handset'}]);
-      next.receive({type: 'paired', token: 'handset', state: {title: 'Fresh'}});
+      next.receive({type: 'paired', token: 'handset', state: {title: 'Fresh', notice:'play'}});
       old.receive({type: 'ended', reason: 'superseded'});
       expect(service.state().title).toBe('Fresh');
+      expect(service.state().notice).toBe('');
+      next.receive({type:'state', state:{notice:'sound'}});
+      expect(service.state().notice).toBe('sound');
+      next.receive({type:'offline'});
+      next.receive({type:'online'});
+      expect(service.state().notice).toBe('');
       next.close();
       service.stop();
       jasmine.clock().tick(30000);

@@ -120,10 +120,12 @@ describe('Party host remote', () => {
     await party.enter();
     const playback = TestBed.inject(PlaybackRemoteService);
     const audio = spyOn(PartyPlayer.prototype, 'playbackState')
-      .and.returnValue({playing: true, muted: true, volume: 95});
+      .and.returnValue({playing: true, stalled: false, muted: true, volume: 95});
     spyOn(PartyPlayer.prototype, 'resume').and.returnValue(true);
     jasmine.clock().install();
     try {
+      phone.online.set(true);
+      fixture.detectChanges();
       send('mute');
       fixture.detectChanges();
       expect(phone.state().muted).toBeTrue();
@@ -131,10 +133,12 @@ describe('Party host remote', () => {
       fixture.detectChanges();
       expect(phone.state().volume).toBe(95);
       jasmine.clock().tick(900);
+      expect(playback.notice()).toBe('');
+      jasmine.clock().tick(1200);
       expect(playback.notice()).toBe('sound');
       party.resume('sound');
       expect(playback.notice()).toBe('sound');
-      audio.and.returnValue({playing: true, muted: false, volume: 95});
+      audio.and.returnValue({playing: true, stalled: false, muted: false, volume: 95});
       jasmine.clock().tick(900);
       expect(playback.notice()).toBe('');
       party.toggleMute();
@@ -147,6 +151,44 @@ describe('Party host remote', () => {
     }
   });
 
+  it('rechecks the host after a panel closes and ignores delayed sound and buffering', async () => {
+    create();
+    await party.enter();
+    const playback = TestBed.inject(PlaybackRemoteService);
+    const audio = spyOn(PartyPlayer.prototype, 'playbackState')
+      .and.returnValue({playing:true, stalled:false, muted:true, volume:80});
+    const retry = spyOn(PartyPlayer.prototype, 'resume').and.returnValue(true);
+    jasmine.clock().install();
+    try {
+      phone.online.set(true);
+      fixture.detectChanges();
+      party.adjustVolume(-5);
+      jasmine.clock().tick(900);
+      audio.and.returnValue({playing:true, stalled:false, muted:false, volume:80});
+      jasmine.clock().tick(1300);
+      expect(playback.notice()).toBe('');
+      audio.and.returnValue({playing:false, stalled:false, muted:false, volume:80});
+      party.guestVisibilityChanged();
+      jasmine.clock().tick(4000);
+      expect(retry).not.toHaveBeenCalled();
+      audio.and.returnValue({playing:false, stalled:true, muted:false, volume:80});
+      party.panel.set('invite');
+      fixture.detectChanges();
+      party.guestVisibilityChanged();
+      jasmine.clock().tick(4000);
+      expect(playback.notice()).toBe('');
+      expect(retry).not.toHaveBeenCalled();
+      party.panel.set(null);
+      fixture.detectChanges();
+      party.guestVisibilityChanged();
+      jasmine.clock().tick(1000);
+      expect(retry).toHaveBeenCalledTimes(1);
+      audio.and.returnValue({playing:true, stalled:false, muted:false, volume:80});
+      jasmine.clock().tick(3000);
+      expect(playback.notice()).toBe('');
+    } finally { jasmine.clock().uninstall(); }
+  });
+
   it('applies lobby volume at startup and waits for a real PLAYING event after autoplay is blocked', async () => {
     create();
     await party.enter();
@@ -156,6 +198,7 @@ describe('Party host remote', () => {
     const clip = {id: 'videoAAAAAA', title: 'Song'};
     const target = {
       playVideo: jasmine.createSpy(), setVolume: jasmine.createSpy(), unMute: jasmine.createSpy(),
+      getPlayerState: () => 2, isMuted: () => false, getVolume: () => 95,
       getVideoData: () => ({video_id: clip.id}), getDuration: () => 180, getCurrentTime: () => 0,
       destroy: jasmine.createSpy(),
     };
@@ -170,18 +213,25 @@ describe('Party host remote', () => {
       fetchSpy.and.resolveTo({ok: true, json: async () => state});
       send('partyStart');
       await new Promise(resolve => setTimeout(resolve));
+      jasmine.clock().install();
+      phone.online.set(true);
+      fixture.detectChanges();
       events['onReady']({target});
       expect(target.setVolume).toHaveBeenCalledWith(95);
       events['onAutoplayBlocked']({target});
+      jasmine.clock().tick(900);
+      expect(phone.state().notice).not.toBe('play');
+      jasmine.clock().tick(2200);
       fixture.detectChanges();
       expect(phone.state().notice).toBe('play');
       party.resume('play');
-      expect(target.playVideo).toHaveBeenCalledTimes(2);
+      expect(target.playVideo).toHaveBeenCalledTimes(3);
       expect(phone.state().notice).toBe('play');
       events['onStateChange']({target, data: 1});
       expect(phone.state().notice).toBe('');
       expect(party.playbackRecovery()).toBeFalse();
     } finally {
+      jasmine.clock().uninstall();
       if (previous === undefined) delete win.YT;
       else win.YT = previous;
     }

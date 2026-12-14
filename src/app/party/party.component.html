@@ -6,7 +6,7 @@
     @if (host) {
       @if (phone.enabled && !panel()) { <app-playback-notice (resume)="resume($event)" /> }
       @if (room.phase !== 'lobby') {
-        <app-playback-overlay [captionMask]="captionMask()" [showUnmuteMessage]="muted()"
+        <app-playback-overlay [captionMask]="captionMask()" [showUnmuteMessage]="muted() && (userMuted || !phone.online())"
           [showVolumeIndicator]="showVolume()" [volumeLevel]="volumeLevel()" />
       }
       <div class="tv-touch" (touchstart)="touchStart($event)" (touchend)="touchEnd($event)" (click)="toggleMute()"></div>

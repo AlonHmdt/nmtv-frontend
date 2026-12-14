@@ -215,3 +215,22 @@ To disable pairing, set `REMOTE_ENABLED=false` in both Vercel and Render. Rebuil
 client and restart the backend after changing the setting. The client flag controls
 the pairing buttons and the handset route. The server flag controls WebSocket access.
 Vercel production and Render enable pairing by default. Vercel previews require opt-in. No other menu controls require this flag.
+
+### Playback notices in Umami
+
+The display reports each notice once, even when a phone mirrors it. Filter by
+`notice` (play, sound, fullscreen), `mode` (regular, party) and `device`
+(desktop, tv, apk, unknown). The events carry no clip, room or pairing identifiers.
+
+| Event | Meaning |
+| --- | --- |
+| Playback Notice Shown | A prompt was requested after checking the player or fullscreen state. |
+| Playback Notice Confirmed | The user pressed the confirmation key or clicked the prompt. |
+| Playback Notice Closed | Includes elapsed `seconds` and a `result`. |
+
+`automatic` means the player recovered or entered fullscreen without prompt confirmation.
+`after_confirmation` means recovery was observed after confirmation.
+`timeout` means the prompt expired. `cancelled` covers other dismissals such as a
+channel switch, menu opening or disconnect. For the observed automatic recovery
+rate, divide automatic closures by shown notices for the same filters. A session
+that ends abruptly may have no recorded closure.

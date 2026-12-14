@@ -1,3 +1,4 @@
+import { PlaybackCheck, PlaybackSample } from '../remote/playback-check';
 import { RemotePress } from '../remote/remote-press';
 import { ExpandLyrics } from '../remote/expand-lyrics';
 import { GuestExitComponent } from './guest-exit.component';
@@ -104,8 +105,15 @@ export class PartyComponent implements OnInit, OnDestroy {
   readonly showVolume = signal(false);
   private maskTimer?: number;
   private volumeTimer?: number;
-  private audioTimer?: number;
-  private userMuted = false;
+  private connectionInterrupted = false;
+  private readonly playbackCheck = new PlaybackCheck(
+    this.playback, () => this.readPlayback(), () => this.player.resume(),
+    () => {
+      this.playbackRecovery.set(true);
+      if (this.hostRemoteConnected()) this.playback.requestNotice('play');
+    },
+  );
+  protected userMuted = false;
   readonly pwa = inject(PwaService);
   installHint = signal('');
   async installApp() {
@@ -214,11 +222,16 @@ export class PartyComponent implements OnInit, OnDestroy {
   private exitDecision?: (ok: boolean) => void;
   private returnFocus?: HTMLElement;
   private player = new PartyPlayer((action, play, remaining) => {
+    if (!this.active || play !== this.mediaPlay) return;
+    if (action === 'checking' || action === 'autoplayBlocked') {
+      this.playbackCheck.schedule();
+      return;
+    }
+    if (action === 'pause') this.playbackCheck.schedule();
     // Only the iframe can confirm playback. Polling also sends "playing" to repair deadlines.
-    if (action === 'playing' && this.active && play === this.mediaPlay) {
+    if (action === 'playing') {
       this.playbackRecovery.set(false);
-      this.playback.dismissNotice('play');
-      this.checkAudio();
+      this.playbackCheck.playing();
     }
     this.sendEvent(action, play, remaining);
   });
@@ -300,10 +313,17 @@ export class PartyComponent implements OnInit, OnDestroy {
           options, muted, volume,
         }));
       });
+    }
+    if (this.host) {
       effect(() => {
-        if (this.phone.paired() && this.playbackRecovery()) {
-          untracked(() => this.playback.requestNotice('play'));
-        }
+        const suspended = this.playbackSuspended();
+        // Re-sample the iframe on phone replacement or reconnect.
+        this.phone.online();
+        this.phone.paired();
+        untracked(() => {
+          this.playbackCheck.reset();
+          if (!suspended && this.mediaPlay) this.playbackCheck.schedule();
+        });
       });
     }
     effect(onCleanup => {
@@ -409,7 +429,11 @@ export class PartyComponent implements OnInit, OnDestroy {
   guestVisibilityChanged() {
     if (!this.active) return;
     this.updateCountdown();
-    if (this.host) return;
+    if (this.host) {
+      if (document.hidden) this.playbackCheck.reset();
+      else this.playbackCheck.schedule();
+      return;
+    }
     this.trackLyrics();
     if (this.joinOnVisibility && !document.hidden) {
       this.joinOnVisibility = false;
@@ -556,9 +580,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.maskTimer = undefined;
       this.captionMask.set(true);
       this.mediaPlay = next.play;
-      clearTimeout(this.audioTimer);
-      this.playback.dismissNotice('play');
-      this.playback.dismissNotice('sound');
+      this.playbackCheck.reset();
       this.playbackRecovery.set(false);
       let seconds = 0;
       try {
@@ -607,7 +629,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
     if (this.session) localStorage.removeItem('party.member.' + this.session.code);
     clearTimeout(this.volumeTimer);
-    clearTimeout(this.audioTimer);
+    if (this.host) this.playbackCheck.reset();
     if (this.host) this.playback.dismissNotice();
     clearTimeout(this.maskTimer);
     this.userMuted = false;
@@ -624,11 +646,18 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.invite.set(null);
     this.loadingInviteFor = undefined;
     this.player.dispose();
+    this.connectionInterrupted = false;
     this.mediaPlay = 0; this.tuned.set(false);
   }
   @HostListener('window:offline')
   onOffline() {
-    if (this.host) this.player.connectionLost();
+    if (this.host && this.session) {
+      this.pollErrorMessage = 'Connection interrupted. Trying again.';
+      this.notice.set(this.pollErrorMessage);
+      this.player.connectionLost();
+      this.connectionInterrupted = true;
+      this.playbackCheck.reset();
+    }
   }
 
   @HostListener('window:online')
@@ -645,9 +674,13 @@ export class PartyComponent implements OnInit, OnDestroy {
       if (this.session === session) {
         if (this.notice() === this.pollErrorMessage || (this.host && this.notice() === ROOM_TIMEOUT)) this.notice.set('');
         this.pollErrorMessage = undefined;
+        if (this.host && this.connectionInterrupted) {
+          this.connectionInterrupted = false;
+          this.playbackCheck.schedule();
+        }
         this.apply(state);
         if (this.host && this.state()?.play === state.play) {
-          this.player.checkProgress(state.play, !!this.panel() || this.playbackRecovery() ||
+          this.player.checkProgress(state.play, this.playbackSuspended() || this.playbackRecovery() ||
             state.phase === 'lobby' || state.phase === 'stalled');
         }
         if (this.host && state.phase === 'open' && !state.deadline && this.player.remaining() > 0)
@@ -660,8 +693,11 @@ export class PartyComponent implements OnInit, OnDestroy {
       }
     } catch (error) {
       if (this.session === session) {
-        if (navigator.onLine === false) this.onOffline();
-        this.failed(error, true);
+        const interrupted = this.host && (navigator.onLine === false ||
+          error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError') ||
+          (error instanceof PartyError && error.status >= 500));
+        if (interrupted) this.onOffline();
+        else this.failed(error, true);
       }
     } finally {
       this.fetching = false;
@@ -707,10 +743,6 @@ export class PartyComponent implements OnInit, OnDestroy {
     const session = this.session,
       round = this.state()?.round;
     if (!this.host || !session || !play) return;
-    if (action === 'autoplayBlocked') {
-      if (play === this.mediaPlay) this.playbackRecovery.set(true);
-      return;
-    }
     if (action === 'playing' && this.captionMask() && this.maskTimer === undefined && this.mediaPlay === play) {
       this.maskTimer = window.setTimeout(() => this.captionMask.set(false), 5000);
     }
@@ -751,27 +783,33 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.userMuted = muted;
     this.player.setMuted(muted);
     this.muted.set(muted);
-    this.checkAudio();
+    this.playbackCheck.schedule();
   }
-  private checkAudio() {
-    clearTimeout(this.audioTimer);
-    // IFrame API audio commands complete asynchronously.
-    this.audioTimer = window.setTimeout(() => {
-      const audio = this.player.playbackState();
-      if (!audio?.playing) return;
-      if (Number.isFinite(audio.volume) && audio.volume >= 0 && audio.volume <= 100) {
-        this.volumeLevel.set(audio.volume);
-      }
-      this.muted.set(audio.muted);
-      if (!audio.muted) this.playback.dismissNotice('sound');
-      else if (!this.userMuted && this.phone.paired()) this.playback.requestNotice('sound');
-    }, 900);
+  private playbackSuspended(): boolean {
+    return !!this.panel() || this.remote.isMenuOpen() || this.remote.shouldPause() ||
+      this.modalState.isAnyModalOpen() || this.phone.pairingOpen();
   }
+
+  private readPlayback(): PlaybackSample | undefined {
+    if (!this.active || !this.host || document.hidden || this.connectionInterrupted ||
+        navigator.onLine === false || this.playbackSuspended()) return;
+    const audio = this.player.playbackState();
+    if (!audio) return;
+    if (!audio.playing) return audio.stalled ? 'play' : 'waiting';
+    this.playbackRecovery.set(false);
+    if (Number.isFinite(audio.volume) && audio.volume >= 0 && audio.volume <= 100) {
+      this.volumeLevel.set(audio.volume);
+    }
+    this.muted.set(audio.muted);
+    if (!audio.muted) return 'playing';
+    return this.userMuted || !this.hostRemoteConnected() ? 'muted' : 'sound';
+  }
+
   adjustVolume(step: number) {
     const level = Math.max(0, Math.min(100, this.volumeLevel() + step));
     this.player.setVolume(level);
     this.volumeLevel.set(level);
-    this.checkAudio();
+    this.playbackCheck.schedule();
     this.showVolume.set(true);
     clearTimeout(this.volumeTimer);
     this.volumeTimer = window.setTimeout(() => this.showVolume.set(false), 2000);
@@ -780,6 +818,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (notice === 'sound' || !this.userMuted) this.setMuted(false);
     if (notice === 'sound') return;
     const state = this.state();
+    this.playbackCheck.schedule();
     if (!this.player.resume() && state?.now.id) {
       void this.player
         .load(this.screen.nativeElement, state.now.id, state.play)
@@ -920,7 +959,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     clearTimeout(this.countdownTimer);
     clearTimeout(this.noticeTimer);
     clearTimeout(this.volumeTimer);
-    clearTimeout(this.audioTimer);
+    if (this.host) this.playbackCheck.reset();
     clearTimeout(this.maskTimer);
     clearTimeout(this.lockTimer);
     this.player.dispose();

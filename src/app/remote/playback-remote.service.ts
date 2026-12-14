@@ -49,7 +49,7 @@ export class PlaybackRemoteService {
       untracked(() => this.remote.update(state));
     });
     effect(() => {
-      if (!this.remote.paired()) untracked(() => this.dismissNotice());
+      if (!this.remote.paired() || !this.remote.online()) untracked(() => this.dismissNotice());
     });
   }
 
@@ -70,7 +70,7 @@ export class PlaybackRemoteService {
 
   private readonly syncFullscreen = () => {
     this.fullscreen.set(this.isFullscreen());
-    if (this.fullscreen()) this.dismissNotice('fullscreen');
+    if (this.fullscreen()) this.resolved('fullscreen');
   };
 
   toggleFullscreen(fromPhone = false): void {
@@ -106,19 +106,48 @@ export class PlaybackRemoteService {
     this.syncFullscreen();
   }
 
+  private confirmed = false;
+  private shownAt = 0;
+
+  private track(event: string, notice: PlaybackNotice, result?: string) {
+    const state = this.remote.state();
+    try {
+      window.umami?.track(event, {
+        notice, device: state.device ?? 'unknown', mode: state.mode === 'party' ? 'party' : 'regular',
+        ...(result ? {result, seconds: Math.round((performance.now() - this.shownAt) / 1000)} : {}),
+      });
+    } catch { /* Analytics must never interfere with playback. */ }
+  }
+
+  confirmNotice() {
+    const notice = this.notice();
+    if (!notice || this.confirmed) return;
+    this.confirmed = true;
+    this.track('Playback Notice Confirmed', notice);
+  }
+
+  resolved(notice: PlaybackNotice) {
+    this.dismissNotice(notice, this.confirmed ? 'after_confirmation' : 'automatic');
+  }
+
   requestNotice(notice: PlaybackNotice): void {
-    if (!this.remote.enabled || (this.notice() === 'play' && notice !== 'play')) return;
-    clearTimeout(this.noticeTimer);
+    if (!this.remote.enabled || this.notice() === notice || this.notice() === 'play') return;
+    this.dismissNotice();
+    this.confirmed = false;
+    this.shownAt = performance.now();
     this.notice.set(notice);
     this.remote.update({ notice });
+    this.track('Playback Notice Shown', notice);
     if (notice !== 'play') {
-      this.noticeTimer = window.setTimeout(() => this.dismissNotice(notice), 10000);
+      this.noticeTimer = window.setTimeout(() => this.dismissNotice(notice, 'timeout'), 10000);
     }
   }
 
-  dismissNotice(expected?: PlaybackNotice): void {
-    if (!this.notice() || (expected && expected !== this.notice())) return;
+  dismissNotice(expected?: PlaybackNotice, result = 'cancelled'): void {
+    const current = this.notice();
+    if (!current || (expected && current !== expected)) return;
     clearTimeout(this.noticeTimer);
+    this.track('Playback Notice Closed', current, result);
     this.notice.set('');
     this.remote.update({ notice: '' });
   }

@@ -61,8 +61,8 @@ export class PlaybackNoticeComponent {
   confirm(): void {
     const notice = this.playback.notice();
     if (!notice) return;
+    this.playback.confirmNotice();
     if (notice === 'fullscreen') {
-      this.playback.dismissNotice(notice);
       void this.playback.enterFullscreen();
     } else {
       // A blocked player must report PLAYING before the permanent notice can go away.

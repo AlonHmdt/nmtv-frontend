@@ -79,6 +79,7 @@ export class PartyPlayer {
     this.retries = 0;
     if (this.player && this.ready) {
       this.player.loadVideoById(id);
+      this.report('checking', this.play);
       return;
     }
     const yt = await loadApi();
@@ -99,6 +100,7 @@ export class PartyPlayer {
             if (this.requestedVolume !== undefined) target.setVolume(this.requestedVolume);
             if (this.requestedMute !== undefined) this.setMuted(this.requestedMute);
             target.playVideo();
+            this.report('checking', this.play);
           }
         },
         onStateChange: ({ data, target }) => {
@@ -111,7 +113,9 @@ export class PartyPlayer {
           else if (data === 0) this.report('ended', this.play);
         },
         onAutoplayBlocked: ({ target }) => {
-          if (target === this.player) this.report('autoplayBlocked', this.play);
+          if (target !== this.player) return;
+          const id = target.getVideoData()?.video_id;
+          if (!id || id === this.id) this.report('autoplayBlocked', this.play);
         },
         onError: ({ data, target }) => {
           if (target !== this.player) return;
@@ -179,8 +183,10 @@ export class PartyPlayer {
   }
   playbackState() {
     if (!this.ready || !this.player || this.player.getVideoData()?.video_id !== this.id) return;
+    const state = this.player.getPlayerState();
     return {
-      playing: this.player.getPlayerState() === 1,
+      playing: state === 1,
+      stalled: state === -1 || state === 2 || state === 5,
       muted: this.player.isMuted(),
       volume: this.player.getVolume(),
     };

@@ -8,7 +8,7 @@
   <canvas #staticCanvas class="tv-static-canvas" [class.channel-switch]="showChannelSwitchStatic()"
     [class.active]="oldTVEnabled() || showChannelSwitchStatic()"></canvas>
 
-  @if (reconnecting()) {
+  @if (reconnecting() || networkOffline()) {
     <div class="reconnecting" role="status">Reconnecting…</div>
   }
 

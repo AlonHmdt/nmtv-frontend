@@ -246,6 +246,7 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
       remote = TestBed.inject(RemoteService);
       playback = TestBed.inject(PlaybackRemoteService);
       remote.paired.set(true);
+      remote.online.set(true);
       remote.update({off: false});
       component.player = {
         ...fakePlayer(STATE.PLAYING),
@@ -291,9 +292,155 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
       controls.clearChannelSwitchRequest();
     });
 
+    it('lets a slow channel start recover without flashing a Play prompt', () => {
+      component.player.getPlayerState.and.returnValue(STATE.CUED);
+      component.checkPlayback();
+      jasmine.clock().tick(1400);
+      expect(playback.notice()).toBe('');
+      expect(component.player.playVideo).toHaveBeenCalled();
+      component.player.getPlayerState.and.returnValue(STATE.PLAYING);
+      jasmine.clock().tick(4000);
+      expect(playback.notice()).toBe('');
+    });
+
+    it('ignores autoplay callbacks during channel static and from a previous clip', () => {
+      component.player.getPlayerState.and.returnValue(STATE.PAUSED);
+      component.player.isMuted.and.returnValue(true);
+      component.showChannelSwitchStatic.set(true);
+      component.onAutoplayBlocked(component.player);
+      expect(playback.notice()).toBe('');
+      component.showChannelSwitchStatic.set(false);
+      component.player.getVideoData = () => ({video_id: 'previous'});
+      component.onAutoplayBlocked(component.player);
+      jasmine.clock().tick(5000);
+      expect(playback.notice()).toBe('');
+    });
+
+    it('does not ask for Enter while buffering or after another channel takes over', () => {
+      component.player.getPlayerState.and.returnValue(STATE.UNSTARTED);
+      component.checkPlayback();
+      jasmine.clock().tick(1000);
+      component.player.getPlayerState.and.returnValue(STATE.BUFFERING);
+      jasmine.clock().tick(2500);
+      expect(playback.notice()).toBe('');
+      component.player.getPlayerState.and.returnValue(STATE.PAUSED);
+      component.checkPlayback();
+      jasmine.clock().tick(1000);
+      currentVideo.set({id:'videoBBBBBB', artist:'The Cure', song:'Friday'});
+      TestBed.tick();
+      jasmine.clock().tick(3000);
+      expect(playback.notice()).toBe('');
+    });
+
+    it('confirms a sustained pause, then clears the prompt on the next zap', () => {
+      component.player.getPlayerState.and.returnValue(STATE.PAUSED);
+      component.checkPlayback();
+      jasmine.clock().tick(4000);
+      expect(playback.notice()).toBe('play');
+      spyOn(component, 'updatePlaybackPosition');
+      spyOn(component.helpersService, 'playStaticSound');
+      component.initiateChannelSwitch();
+      expect(playback.notice()).toBe('');
+    });
+
+    it('waits for delayed sound and respects an intentional mute', () => {
+      component.player.isMuted.and.returnValue(true);
+      jasmine.clock().tick(1000);
+      component.player.isMuted.and.returnValue(false);
+      jasmine.clock().tick(1200);
+      expect(playback.notice()).toBe('');
+      send('mute');
+      component.player.isMuted.and.returnValue(true);
+      component.checkPlayback();
+      jasmine.clock().tick(3500);
+      expect(playback.notice()).toBe('');
+      expect(component.isUserMuted()).toBeTrue();
+    });
+
+    it('clears a sound prompt when audio recovers without a new player event', () => {
+      component.player.isMuted.and.returnValue(true);
+      jasmine.clock().tick(2100);
+      expect(playback.notice()).toBe('sound');
+      component.player.isMuted.and.returnValue(false);
+      jasmine.clock().tick(900);
+      expect(playback.notice()).toBe('');
+      expect(remote.state().notice).toBe('');
+    });
+
+    it('rechecks after menus, backgrounding, and handsets reconnecting', () => {
+      const controls = TestBed.inject(VideoPlayerControlService);
+      const hidden = spyOnProperty(document, 'hidden').and.returnValue(false);
+      component.player.getPlayerState.and.returnValue(STATE.PAUSED);
+      jasmine.clock().tick(1000);
+      controls.setMenuOpen(true);
+      TestBed.tick();
+      jasmine.clock().tick(5000);
+      expect(playback.notice()).toBe('');
+      controls.setMenuOpen(false);
+      TestBed.tick();
+      jasmine.clock().tick(3200);
+      expect(playback.notice()).toBe('play');
+      hidden.and.returnValue(true);
+      component.handleVisibilityChange();
+      expect(playback.notice()).toBe('');
+      hidden.and.returnValue(false);
+      component.handleVisibilityChange();
+      jasmine.clock().tick(3200);
+      expect(playback.notice()).toBe('play');
+      remote.online.set(false);
+      TestBed.tick();
+      expect(playback.notice()).toBe('');
+      component.player.getPlayerState.and.returnValue(STATE.PLAYING);
+      remote.online.set(true);
+      TestBed.tick();
+      jasmine.clock().tick(4000);
+      expect(playback.notice()).toBe('');
+    });
+
+    it('suppresses Enter while offline and starts a fresh check online', () => {
+      const online = spyOnProperty(navigator, 'onLine').and.returnValue(false);
+      component.player.getPlayerState.and.returnValue(STATE.PAUSED);
+      component.onConnectionChange();
+      jasmine.clock().tick(5000);
+      expect(component.networkOffline()).toBeTrue();
+      expect(playback.notice()).toBe('');
+      online.and.returnValue(true);
+      component.onConnectionChange();
+      jasmine.clock().tick(3200);
+      expect(playback.notice()).toBe('play');
+    });
+
+    it('reports verified outcomes separately from timeouts and cancellations', () => {
+      const previous = window.umami;
+      const track = jasmine.createSpy();
+      window.umami = {track};
+      try {
+        remote.update({device:'apk', mode:'party', roomCode:'SECRET'});
+        playback.requestNotice('play');
+        playback.requestNotice('play');
+        playback.resolved('play');
+        playback.requestNotice('sound');
+        playback.confirmNotice();
+        playback.resolved('sound');
+        playback.requestNotice('fullscreen');
+        jasmine.clock().tick(10001);
+        playback.requestNotice('play');
+        playback.dismissNotice();
+        const events = track.calls.allArgs();
+        expect(events.filter(([name]) => name === 'Playback Notice Shown').length).toBe(4);
+        expect(events.filter(([name]) => name === 'Playback Notice Confirmed').length).toBe(1);
+        expect(events.filter(([name]) => name === 'Playback Notice Closed').map(([,data]) => data.result))
+          .toEqual(['automatic','after_confirmation','timeout','cancelled']);
+        expect(events[0][1]).toEqual({device:'apk', mode:'party', notice:'play'});
+        expect(JSON.stringify(events)).not.toContain('SECRET');
+      } finally { window.umami = previous; }
+    });
+
     it('times out a silent start after ten seconds but keeps blocked playback actionable', () => {
       component.player.isMuted.and.returnValue(true);
       jasmine.clock().tick(900);
+      expect(playback.notice()).toBe('');
+      jasmine.clock().tick(1200);
       expect(remote.state().notice).toBe('sound');
       jasmine.clock().tick(10000);
       expect(remote.state().notice).toBe('');

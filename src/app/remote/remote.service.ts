@@ -222,7 +222,10 @@ export class RemoteService implements OnDestroy {
         this.paired.set(true);
         this.setPeer(true);
         this.prompt.set('connected');
-        if (this.role === 'phone') this.state.set(message.state);
+        if (this.role === 'phone') {
+          // The relay snapshot may predate the outage. The display checks again after pairing.
+          this.state.set(message.state.notice ? {...message.state, notice: ''} : message.state);
+        }
         else this.write({type: 'state', state: this.tvState});
         break;
       case 'command':
@@ -258,6 +261,9 @@ export class RemoteService implements OnDestroy {
   private setPeer(online: boolean): void {
     clearTimeout(this.peerTimeout);
     this.online.set(online);
+    if (!online && this.role === 'phone' && this.state().notice) {
+      this.state.update(state => ({...state, notice: ''}));
+    }
     this.status.set(online ? 'connected' : 'reconnecting');
     if (!online) this.peerTimeout = window.setTimeout(() => this.status.set('lost'), 30000);
   }
