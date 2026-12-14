@@ -60,7 +60,7 @@ small { font-size:10px; color:#aaa; text-transform:uppercase; letter-spacing:1.6
 .rocker {
   display:flex; flex-direction:column-reverse; align-items:center;
   width:clamp(54px,16vw,66px); height:clamp(96px,15.5dvh,142px);
-  color:#ccc; font-size:11px; letter-spacing:1px;
+  color:#ccc; font-size:14px; letter-spacing:1px;
   // Both hit areas share a single moulded cap. Shade only its depressed end.
   --up-tilt: perspective(350px) translateY(1px) rotateX(13deg);
   --down-tilt: perspective(350px) translateY(2px) rotateX(-13deg);
