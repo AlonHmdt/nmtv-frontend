@@ -81,6 +81,26 @@
 
   <!-- The paired phone controls an existing screen. Its own analytics would add a second visitor. -->
   <script>
+    (function () {
+      var key = 'nmtv.umami.salt';
+      var salt;
+      try {
+        salt = localStorage.getItem(key);
+      } catch {
+        // Analytics can still use an in-memory salt when storage is blocked.
+      }
+      if (!salt) {
+        if (!window.crypto || !window.crypto.getRandomValues) return;
+        salt = window.crypto.getRandomValues(new Uint32Array(4)).join('-');
+        try {
+          localStorage.setItem(key, salt);
+        } catch {
+          // Keep this salt for the lifetime of the page.
+        }
+      }
+      window.umamiConfig = { salt: salt };
+    })();
+
     window.nmtvUmamiBeforeSend = function (_type, payload) {
       var path = new URL(payload.url || location.href, location.origin).pathname;
       return /^\/remote\/?$/.test(path) ? false : payload;
