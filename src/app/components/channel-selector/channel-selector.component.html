@@ -1,4 +1,4 @@
-<div class="channel-selector">
+<div class="channel-selector" [style.display]="switching() ? 'none' : null">
   <!-- Floating button removed in favor of top menu -->
 
   <!-- Side Menu (Remote Body) -->
@@ -165,10 +165,11 @@
       }
   </ng-template>
 
-  <app-party-intro #intro (dismissed)="closeIntro()" (enter)="openParty()" />
   <!-- Modals -->
   <app-settings-modal></app-settings-modal>
   <app-about-modal></app-about-modal>
   <app-install-modal></app-install-modal>
   @if (isTV()) { <app-tv-qr-modal /> }
 </div>
+
+<app-party-intro #intro (changed)="syncChannels($event)" (dismissed)="closeIntro()" (enter)="openParty()" />

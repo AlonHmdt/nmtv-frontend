@@ -1,13 +1,13 @@
 .party-intro {
   box-sizing: border-box;
-  width: min(92vw, 440px);
+  width: min(96vw, 524px);
   max-height: 92vh;
   max-height: 92dvh;
   overflow: auto;
   margin: auto;
   border: 5px solid #181818;
   border-radius: 23px;
-  padding: clamp(16px, 3vw, 25px);
+  padding: 12px clamp(16px, 3vw, 25px) clamp(16px, 3vw, 25px);
   background-color: #282828;
   color: #f1f1ec;
   font-family: 'Roboto Mono', monospace;
@@ -24,3 +24,16 @@
 .party-intro-screen p {margin:0; font-size:14px; line-height:1.5;}
 #party-host-actions p {margin-top:10px;}
 #party-beta-warning {margin:15px 2px; color:#ddd5bf; font-size:12px; line-height:1.55;}
+
+
+app-party-channels {margin:15px 0;}
+.party-intro-actions .nmtv-dialog-action:focus {outline:3px solid white; outline-offset:2px;}
+@media(min-width:521px) {
+  .party-intro-actions .nmtv-dialog-action {font-size:14px; min-height:48px;}
+}
+@media(max-height:620px) {
+  .party-intro {padding:8px 14px 14px; max-height:98vh;}
+  .party-intro-screen {padding:10px;}
+  .party-intro-screen p {font-size:12px;}
+  #party-beta-warning, app-party-channels {margin:9px 0;}
+}

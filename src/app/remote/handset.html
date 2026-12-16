@@ -44,10 +44,13 @@
     @if (primary) {
       <div id="channelKeys" class="channels retro-inset-panel" [class.party-choice]="choosingParty()">
         @if (choosingParty()) {
+          @if (state().partyChannels; as selected) {
+            <app-party-channels class="handset" [selected]="selected" (toggle)="send('partyToggle', $event)" />
+          }
           <button #acceptKey class="accept" (click)="send('partyEnter')">
             <span aria-hidden="true">🎉</span>Take me to the party
           </button>
-          <button (click)="send(choosingParty() ? 'partyCancel' : 'partyIntro')">
+          <button (click)="send('partyCancel')">
             <span aria-hidden="true"><i class="bi bi-arrow-return-left"></i></span>Stay here
           </button>
         } @else {
@@ -91,7 +94,7 @@
         }
       </section>
     }
-    @if (primary) {
+    @if (primary && !choosingParty()) {
       <div class="feature-keys">
         @if (state().special) {
           <button class="retro-button party-key special-key" (click)="send('tune','special')">
@@ -100,7 +103,7 @@
         }
         @if (state().partyEnabled) {
         <button #partyKey class="retro-button party-key" aria-controls="channelKeys"
-            [attr.aria-expanded]="choosingParty()" (click)="send(choosingParty() ? 'partyCancel' : 'partyIntro')"><span aria-hidden="true">🎉</span>Party Mode</button>
+            [attr.aria-expanded]="choosingParty()" (click)="send('partyIntro')"><span aria-hidden="true">🎉</span>Party Mode</button>
         }
       </div>
     }

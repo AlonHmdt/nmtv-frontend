@@ -42,6 +42,7 @@ declare global {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ChannelSelectorComponent implements OnInit, OnDestroy {
+  readonly switching = input(false);
   readonly phone = inject(RemoteService);
   readonly specialChannel = Channel.SPECIAL;
   readonly partyEnabled = environment.partyMode;
@@ -68,7 +69,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   }
   openParty() {
     this.videoPlayerControl.setMenuOpen(false);
-    void this.router.navigateByUrl('/party/host', {state:{partyEnter:true}});
+    void this.router.navigateByUrl('/party/host', {state:{partyEnter:true, partyChannels:this.intro?.selected()}});
   }
   private queueService = inject(QueueService);
   private helpersService = inject(HelpersService);
@@ -143,8 +144,13 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
 
   openIntro() {
     if (this.partyRemote() || !this.partyEnabled || this.modalState.isAnyModalOpen() || this.phone.pairingOpen()) return;
-    this.intro?.showModal();
-    this.phone.update({mode:'intro'});
+    if (!this.intro) return;
+    this.intro.showModal();
+    this.syncChannels(this.intro.selected());
+  }
+
+  syncChannels(partyChannels: string[]) {
+    this.phone.update({mode:'intro', partyChannels});
   }
 
   closeIntro() {
@@ -155,7 +161,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
     this.playback.allowed.pipe(takeUntilDestroyed()).subscribe(() => {
       if (this.isMenuOpen()) this.toggleMenu();
     });
-    this.phone.commands.pipe(takeUntilDestroyed()).subscribe(({action}) => {
+    this.phone.commands.pipe(takeUntilDestroyed()).subscribe(({action, value}) => {
       // A TV menu would cover the playback prompt and consume the user's Enter key.
       if (this.isMenuOpen() && !this.phone.pairingOpen() &&
           ['fullscreen', 'volumeUp', 'volumeDown', 'mute', 'partyIntro', 'partyStart'].includes(action)) {
@@ -164,6 +170,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
       if (this.partyRemote() || !this.partyEnabled) return;
       if (action === 'partyIntro') this.openIntro();
       if (this.phone.state().mode !== 'intro') return;
+      if (action === 'partyToggle' && value) this.intro?.toggle(value);
       if (action === 'partyCancel') this.intro?.close();
       if (action === 'partyEnter') {
         this.intro?.close();
@@ -197,7 +204,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
         }, 100); // Small delay to ensure DOM is updated
       } else {
         // When menu closes, blur any focused element so arrow keys work for channel navigation
-        if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+        if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement && !document.activeElement.closest('dialog')) {
           document.activeElement.blur();
         }
       }
@@ -232,8 +239,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
       if (isBackKey(event)) { event.preventDefault(); intro.close(); }
       else if (event.key.startsWith('Arrow')) {
         event.preventDefault();
-        const buttons = Array.from(intro.querySelectorAll<HTMLButtonElement>('.party-intro-actions button'));
-        buttons[document.activeElement === buttons[0] ? 1 : 0].focus();
+        this.intro?.move(event.key);
       } else if (event.key === 'Enter' && event.target === document) {
         (document.activeElement as HTMLElement)?.click();
       }

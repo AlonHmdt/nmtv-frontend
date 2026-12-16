@@ -205,7 +205,14 @@ dialog::backdrop {background:#000c;}
 }
 
 .channels.party-choice {
-  grid-template-columns:1fr;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:none;
+  grid-auto-rows:minmax(44px,1fr);
+  app-party-channels {align-self:center;}
+  &:has(app-party-channels) {
+    grid-template-rows:auto; row-gap:10px; padding:8px 7px 13px;
+    @media(max-height:610px) {padding-block:2px 7px; row-gap:7px;}
+  }
   button {
     flex-direction:row;
     gap:12px;

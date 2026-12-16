@@ -485,6 +485,8 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private handleKeyPress(event: KeyboardEvent): void {
+    // A phone can open Party Mode while the TV menu is closed.
+    if (document.querySelector('dialog.party-intro[open]')) return;
     // Press 'N' or 'n' to skip to next video (for testing)
     if (event.key === 'n' || event.key === 'N') {
       this.playNextVideo();

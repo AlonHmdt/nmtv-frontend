@@ -41,7 +41,17 @@ describe('Phone remote', () => {
     expect(find('.special-key')).toBeNull();
     update({special:'New Year'});
     expect(find('.special-key').textContent).toContain('New Year');
-    update({mode:'intro'});
+    update({mode:'intro', partyChannels:['rock','hiphop']});
+    expect(find('.party-key')).toBeNull();
+    const keys = view.nativeElement.querySelectorAll('app-party-channels button');
+    expect(keys.length).toBe(5);
+    expect(keys[1].textContent).toContain('Base');
+    expect(keys[1].getAttribute('aria-pressed')).toBe('true');
+    keys[1].click();
+    expect(phone.send).toHaveBeenCalledWith('partyToggle', 'hiphop');
+    update({partyChannels:['rock']});
+    expect(keys[1].getAttribute('aria-pressed')).toBe('false');
+    expect(keys[0].getAttribute('aria-disabled')).toBe('true');
     find('.accept').click();
     expect(phone.send).toHaveBeenCalledWith('partyEnter', undefined);
     update({mode:'remote'});

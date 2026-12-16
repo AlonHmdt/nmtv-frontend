@@ -1,3 +1,4 @@
+import { PartyChannels } from '../components/party-intro/party-channels';
 import { HandsetLyrics } from './handset-lyrics';
 import { RemotePress } from '../remote/remote-press';
 import { ExpandLyrics } from '../remote/expand-lyrics';
@@ -17,7 +18,7 @@ import { PLAYBACK_CONFIRMATION_TEXT, RemoteAction, remoteConfirmKey } from './pr
 
 @Component({
   selector:'app-handset',
-  imports:[RemotePress, HandsetLyrics, ExpandLyrics, RotatePhone, RemoteMix, AboutModalComponent, InstallModalComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
+  imports:[PartyChannels, RemotePress, HandsetLyrics, ExpandLyrics, RotatePhone, RemoteMix, AboutModalComponent, InstallModalComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
   templateUrl:'./handset.html',
   styleUrls:['./remote-preview.scss','./remote-song.scss','./remote-states.scss']
 })

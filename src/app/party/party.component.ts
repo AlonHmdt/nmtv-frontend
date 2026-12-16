@@ -529,7 +529,10 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.apply(state);
     } else {
       const reply = await request<Welcome>(this.host ? 'rooms' : code + '/join', 'POST',
-        this.hostRemoteConnected() ? {hostRemote: true} : {});
+        {
+          ...(this.hostRemoteConnected() ? {hostRemote: true} : {}),
+          ...(this.host && history.state?.partyChannels ? {channels: history.state.partyChannels} : {})
+        });
       if (!this.host) localStorage.setItem('party.member.' + code, reply.token);
       if (!this.active) {
         if (!this.host) void request(code + '/leave', 'POST', {}, reply.token, true).catch(() => {});
