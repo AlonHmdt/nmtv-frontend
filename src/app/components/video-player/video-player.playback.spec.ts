@@ -170,6 +170,48 @@ describe('VideoPlayerComponent - playback on slow devices', () => {
     expect(component.loadYouTubeAPI).toHaveBeenCalledTimes(1);
   });
 
+  it('reports a heartbeat every three minutes across clips and only during playback', () => {
+    const previous = window.umami;
+    const track = jasmine.createSpy('track');
+    window.umami = { track };
+    try {
+      const time = spyOn(performance, 'now').and.returnValue(0);
+      spyOnProperty(navigator, 'onLine').and.returnValue(true);
+      const player = {
+        ...fakePlayer(STATE.PLAYING),
+        getVideoData: () => ({ video_id: currentVideo()?.id }),
+        getCurrentTime: () => 42,
+        getDuration: () => 180
+      };
+      component.player = player;
+      component.queueService.updatePlaybackPosition = jasmine.createSpy();
+      component.updatePlaybackPosition();
+
+      currentVideo.set({ id: 'videoBBBBBB' });
+      time.and.returnValue(179_999);
+      component.updatePlaybackPosition();
+      expect(track).not.toHaveBeenCalled();
+
+      time.and.returnValue(180_000);
+      player.getPlayerState.and.returnValue(STATE.BUFFERING);
+      component.updatePlaybackPosition();
+      player.getPlayerState.and.returnValue(STATE.PAUSED);
+      component.updatePlaybackPosition();
+      expect(track).not.toHaveBeenCalled();
+
+      player.getPlayerState.and.returnValue(STATE.PLAYING);
+      component.updatePlaybackPosition();
+      component.updatePlaybackPosition();
+      expect(track).toHaveBeenCalledOnceWith('Playback Heartbeat');
+
+      time.and.returnValue(360_000);
+      component.updatePlaybackPosition();
+      expect(track).toHaveBeenCalledTimes(2);
+    } finally {
+      window.umami = previous;
+    }
+  });
+
   describe('starting playback', () => {
     it('keeps nudging a slow start with play, and never reloads the clip', () => {
       const player = fakePlayer(STATE.UNSTARTED);

@@ -11,6 +11,7 @@ import { RemoteService } from '../remote/remote.service';
 import { RotatePhone } from '../remote/rotate-phone';
 import { environment } from '../../environments/environment';
 import { toShareableChannel } from '../utils/share-link.utils';
+import { UmamiHeartbeat } from '../utils/umami-heartbeat';
 import {
   Component,
   afterRenderEffect,
@@ -61,6 +62,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private modalState = inject(ModalStateService);
   readonly host = this.route.snapshot.data['host'] === true;
+  private readonly heartbeat = new UmamiHeartbeat(this.host ? 'Party Host Heartbeat' : 'Party Guest Heartbeat');
   readonly phone = inject(RemoteService);
   private readonly playback = inject(PlaybackRemoteService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -724,6 +726,7 @@ export class PartyComponent implements OnInit, OnDestroy {
           this.playbackCheck.schedule();
         }
         this.apply(state);
+        if (this.active && state.code === session.code) this.heartbeat.sample();
         if (this.host && this.state()?.play === state.play) {
           this.player.checkProgress(state.play, this.playbackSuspended() || this.playbackRecovery() ||
             state.phase === 'lobby' || state.phase === 'stalled');

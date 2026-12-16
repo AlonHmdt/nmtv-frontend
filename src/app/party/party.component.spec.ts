@@ -359,4 +359,36 @@ describe('Party host remote', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(phone.state().roomCode).toBeUndefined();
   });
+
+  for (const host of [false, true]) {
+    it(`reports a ${host ? 'host' : 'guest'} heartbeat on a successful room poll every three minutes`, async () => {
+      create(host);
+      party['session'] = {code: room.code, token: 'test-token'};
+      const previous = window.umami;
+      const track = jasmine.createSpy('track');
+      window.umami = {track};
+      const clock = spyOn(performance, 'now').and.returnValue(0);
+      spyOnProperty(navigator, 'onLine').and.returnValue(true);
+      const response = {ok: true, json: async () => room};
+      fetchSpy.and.resolveTo(response);
+      try {
+        await party['poll']();
+        clock.and.returnValue(179_999);
+        await party['poll']();
+        expect(track).not.toHaveBeenCalled();
+
+        clock.and.returnValue(180_000);
+        fetchSpy.and.resolveTo({ok: false, status: 503, json: async () => ({})});
+        await party['poll']();
+        expect(track).not.toHaveBeenCalled();
+
+        fetchSpy.and.resolveTo(response);
+        await party['poll']();
+        await party['poll']();
+        expect(track).toHaveBeenCalledOnceWith(host ? 'Party Host Heartbeat' : 'Party Guest Heartbeat');
+      } finally {
+        window.umami = previous;
+      }
+    });
+  }
 });

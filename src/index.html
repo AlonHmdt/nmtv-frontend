@@ -79,8 +79,14 @@
   }
   </script>
 
-  <!-- Umami Analytics -->
-  <script defer src="https://cloud.umami.is/script.js" data-exclude-hash="true" data-website-id="ed318632-ec0e-4916-b152-afc3f894bfd0"></script>
+  <!-- The paired phone controls an existing screen. Its own analytics would add a second visitor. -->
+  <script>
+    window.nmtvUmamiBeforeSend = function (_type, payload) {
+      var path = new URL(payload.url || location.href, location.origin).pathname;
+      return /^\/remote\/?$/.test(path) ? false : payload;
+    };
+  </script>
+  <script defer src="https://cloud.umami.is/script.js" data-before-send="nmtvUmamiBeforeSend" data-exclude-hash="true" data-website-id="ed318632-ec0e-4916-b152-afc3f894bfd0"></script>
 </head>
 
 <body>

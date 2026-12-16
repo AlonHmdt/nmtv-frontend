@@ -17,6 +17,7 @@ import { ModalStateService } from '../../services/modal-state.service';
 import { VideoItem, Channel, Channels, getNavigationChannels } from '../../models/video.model';
 import { OldTVEffect, EffectMode } from './tv-static-effect';
 import { PlaybackWatch } from '../../utils/playback-watch';
+import { UmamiHeartbeat } from '../../utils/umami-heartbeat';
 import { parseVideoTitle } from '../../utils/share-link.utils';
 
 
@@ -104,6 +105,9 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
   isUserMuted = signal(false); // Track if user explicitly muted the player
 
   private readonly watch = new PlaybackWatch();
+  private readonly heartbeat = new UmamiHeartbeat(
+    'Playback Heartbeat', () => this.player?.getPlayerState() === YT.PlayerState.PLAYING,
+  );
   private monitor?: number;
   private missingSince?: number;
   private nextRetry = 0;
@@ -1265,6 +1269,7 @@ export class VideoPlayerComponent implements OnInit, AfterViewInit, OnDestroy {
 
       if (position > 0 && duration > 0) {
         this.queueService.updatePlaybackPosition(position, duration);
+        if (!this.videoPlayerControl.shouldPause()) this.heartbeat.sample();
       }
     } catch (e) {
       // Player may not be ready, ignore
