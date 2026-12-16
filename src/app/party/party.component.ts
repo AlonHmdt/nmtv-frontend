@@ -93,6 +93,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   busy = signal(false);
   invite = signal<{ url: string; qr: string } | null>(null);
   panel = signal<'invite' | 'exit' | 'refresh' | null>(null);
+  readonly afterBallot = signal(false);
   caption = signal<'now'|'choices'|'next'|null>(null);
   private countdownTimer?: number;
   private noticeTimer?: number;
@@ -105,6 +106,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   });
   readonly captionMask = signal(true);
   readonly muted = signal(false);
+  readonly captionsEnabled = signal(false);
   readonly volumeLevel = signal(100);
   readonly showVolume = signal(false);
   private maskTimer?: number;
@@ -208,7 +210,13 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.helpers.stopStaticSound();
     this.tuning.set(false);
   }
+  private toggleCaptions() {
+    if (!this.host) return;
+    this.captionsEnabled.update(enabled => !enabled);
+    this.player.setCaptions(this.captionsEnabled());
+  }
   control(action:string) {
+    if (action === 'partyCaptions') this.toggleCaptions();
     if(action==='Invite friends') void this.showInvite();
     if(action==='Shuffle options') this.sendEvent('shake');
     if (action === 'Retry playback') this.resume();
@@ -222,6 +230,8 @@ export class PartyComponent implements OnInit, OnDestroy {
   private refreshOnReturn = false;
   private loadingInviteFor?: Session;
   private mediaPlay = 0;
+  private mediaId = '';
+  private mediaStarted = false;
   private events: Promise<void> = Promise.resolve();
   private exitDecision?: (ok: boolean) => void;
   private returnFocus?: HTMLElement;
@@ -234,10 +244,18 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (action === 'pause') this.playbackCheck.schedule();
     // Only the iframe can confirm playback. Polling also sends "playing" to repair deadlines.
     if (action === 'playing') {
+      this.mediaStarted = true;
       this.playbackRecovery.set(false);
       this.playbackCheck.playing();
     }
     this.sendEvent(action, play, remaining);
+    // Reports are serialized. The player can try both queued IDs before the
+    // first error is acknowledged, without advancing the room or its votes.
+    if (action === 'error' && !this.mediaStarted) {
+      const room = this.state();
+      const backup = room?.backupIds?.[play - room.play];
+      if (room?.phase === 'loading' && backup) this.loadClip(backup, play + 1);
+    }
   });
 
   private readonly banner = viewChild<ElementRef<HTMLElement>>('banner');
@@ -297,6 +315,7 @@ export class PartyComponent implements OnInit, OnDestroy {
         const options = (room?.options ?? []).slice(0, 2).map(title => title.slice(0, 160));
         const participants = this.participants();
         const muted = this.muted();
+        const partyCaptions = this.captionsEnabled();
         const volume = this.volumeLevel();
         const invite = this.invite()?.url ?? '';
         const lyrics = room?.songInfo?.genius?.url ?? '';
@@ -314,7 +333,7 @@ export class PartyComponent implements OnInit, OnDestroy {
           shuffled: room?.phase !== 'open' || room.shaken,
           ballot: this.hostBallot(room),
           vote: room?.vote ?? null,
-          options, muted, volume,
+          options, muted, volume, partyCaptions,
         }));
       });
     }
@@ -362,6 +381,9 @@ export class PartyComponent implements OnInit, OnDestroy {
           if (this.panel() === 'refresh') this.closePanel();
           this.sendEvent('begin');
         }
+        break;
+      case 'partyCaptions':
+        this.toggleCaptions();
         break;
       case 'partyShuffle':
         if (room?.phase === 'open' && !room.shaken) this.sendEvent('shake');
@@ -572,23 +594,25 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (next.deadline !== prev?.deadline) this.updateCountdown();
     const time = this.player.position();
     const remaining = this.player.remaining();
-    const nowTitle = (time >= 10 && time < 20) || (time + remaining > 60 && remaining <= 50 && remaining > 29.5);
+    const hasBallot = next.phase === 'open' && next.options.length === 2;
+    const titleStart = hasBallot ? 20 : 10;
+    const nowTitle = (time >= titleStart && time < titleStart + 10) || (time + remaining > 60 && remaining <= 50 && remaining > 29.5);
+    const previousCaption = this.caption();
     this.caption.set(!this.host || next.now.bumper ? null :
       next.phase === 'locked' ? 'next' :
       next.play !== this.mediaPlay ? null :
-      next.phase === 'open' && next.options.length === 2 && time >= 20 && time < 30 ? 'choices' :
+      hasBallot && time >= 10 && time < 20 ? 'choices' :
       ['open','linear','paused'].includes(next.phase) && nowTitle ? 'now' : null);
+    if (previousCaption !== this.caption()) {
+      this.afterBallot.set(previousCaption === 'choices' && this.caption() === 'now');
+    }
     if (next.phase === 'lobby' && prev?.phase !== 'lobby' && this.host)
       setTimeout(() => document.querySelector<HTMLButtonElement>('.party-begin')?.focus());
 
     if (next.phase==='open' || next.phase==='locked') this.tuned.set(true);
-    if (this.host && this.panel()!=='refresh' && next.phase !== 'lobby' && next.now.id && this.mediaPlay !== next.play) {
-      clearTimeout(this.maskTimer);
-      this.maskTimer = undefined;
-      this.captionMask.set(true);
-      this.mediaPlay = next.play;
-      this.playbackCheck.reset();
-      this.playbackRecovery.set(false);
+    // A poll can still describe the failed song while its error is in flight.
+    if (this.host && this.panel() !== 'refresh' && next.phase !== 'lobby' && next.now.id &&
+        (next.play > this.mediaPlay || (next.play === this.mediaPlay && next.now.id !== this.mediaId))) {
       let seconds = 0;
       try {
         const saved = JSON.parse(sessionStorage.getItem('party.position') || 'null');
@@ -596,14 +620,27 @@ export class PartyComponent implements OnInit, OnDestroy {
       } catch {
         /* A missing position starts the clip normally. */
       }
-      void this.player.load(this.screen.nativeElement, next.now.id, next.play, seconds).catch((error) => {
-        if (this.active && next.play === this.mediaPlay) {
-          this.playbackRecovery.set(true);
-          this.notice.set(error.message);
-        }
-      });
+      this.loadClip(next.now.id, next.play, seconds);
     }
   }
+
+  private loadClip(id: string, play: number, seconds = 0) {
+    clearTimeout(this.maskTimer);
+    this.maskTimer = undefined;
+    this.captionMask.set(true);
+    this.mediaPlay = play;
+    this.mediaId = id;
+    this.mediaStarted = false;
+    this.playbackCheck.reset();
+    this.playbackRecovery.set(false);
+    void this.player.load(this.screen.nativeElement, id, play, seconds).catch((error) => {
+      if (this.active && play === this.mediaPlay && id === this.mediaId) {
+        this.playbackRecovery.set(true);
+        this.notice.set(error.message);
+      }
+    });
+  }
+
   private failed(error: unknown, fromPoll = false) {
     if (!this.active) return;
     clearTimeout(this.noticeTimer);
@@ -641,6 +678,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     clearTimeout(this.maskTimer);
     this.userMuted = false;
     this.muted.set(false);
+    this.captionsEnabled.set(false);
     this.volumeLevel.set(100);
     this.showVolume.set(false);
     this.session = undefined;
@@ -692,7 +730,7 @@ export class PartyComponent implements OnInit, OnDestroy {
         }
         if (this.host && state.phase === 'open' && !state.deadline && this.player.remaining() > 0)
           this.sendEvent('playing', state.play, this.player.remaining());
-        if (this.host && this.player.position() > 0)
+        if (this.host && state.play === this.mediaPlay && this.player.position() > 0)
           sessionStorage.setItem(
             'party.position',
             JSON.stringify({ code: state.code, play: state.play, seconds: this.player.position() }),
@@ -753,8 +791,10 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (action === 'playing' && this.captionMask() && this.maskTimer === undefined && this.mediaPlay === play) {
       this.maskTimer = window.setTimeout(() => this.captionMask.set(false), 5000);
     }
+    const reportedId = play === this.mediaPlay ? this.mediaId : undefined;
     this.events = this.events.then(async () => {
       if (!this.active || session !== this.session || play !== this.state()?.play) return;
+      if (reportedId && reportedId !== this.state()?.now.id) return;
       try {
         const phase = this.state()?.phase;
         const state = await request<RoomState>(
@@ -779,6 +819,11 @@ export class PartyComponent implements OnInit, OnDestroy {
         }
       } catch (error) {
         this.failed(error);
+        if (action === 'error' && session === this.session && this.state()?.play === play && this.mediaPlay > play) {
+          // The request may have reached the server. Reconcile with its next snapshot.
+          this.mediaPlay = 0;
+          void this.poll();
+        }
       }
     });
   }
@@ -962,7 +1007,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       this.playback.dismissNotice();
       this.phone.update({
         mode: 'remote', participants: 0, roomCode: '', invite: '', options: [], shuffled: false, ballot: '', vote: null,
-        title: '', videoId: '', lyrics: '',
+        title: '', videoId: '', lyrics: '', partyCaptions: false,
       });
     }
     this.guestLeft();

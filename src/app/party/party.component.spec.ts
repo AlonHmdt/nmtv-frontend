@@ -60,6 +60,43 @@ describe('Party host remote', () => {
     sessionStorage.removeItem('party.host');
   });
 
+  it('shows the TV ballot before Playing Now for ten seconds each', async () => {
+    create();
+    await party.enter();
+    party['mediaPlay'] = room.play;
+    const position = spyOn(PartyPlayer.prototype, 'position');
+    const remaining = spyOn(PartyPlayer.prototype, 'remaining');
+    const clip: RoomState = {...room, phase: 'open', options: ['A', 'B']};
+    for (const [time, caption] of [
+      [9.9, null], [10, 'choices'], [19.9, 'choices'], [20, 'now'], [29.9, 'now'],
+      [30, null], [130, 'now'],
+    ] as const) {
+      position.and.returnValue(time);
+      remaining.and.returnValue(180 - time);
+      party['apply'](clip);
+      expect(party.caption()).withContext('time ' + time).toBe(caption);
+      expect(party.afterBallot()).toBe(time >= 20 && time < 30);
+    }
+    position.and.returnValue(10);
+    remaining.and.returnValue(170);
+    party['apply']({...clip, phase: 'linear', options: []});
+    expect(party.caption()).toBe('now');
+  });
+
+  it('shares the host caption preference between menu, phone and player', async () => {
+    create();
+    await party.enter();
+    const captions = spyOn(PartyPlayer.prototype, 'setCaptions');
+    send('partyCaptions');
+    fixture.detectChanges();
+    expect(party.captionsEnabled()).toBeTrue();
+    expect(phone.state().partyCaptions).toBeTrue();
+    party.control('partyCaptions');
+    fixture.detectChanges();
+    expect(phone.state().partyCaptions).toBeFalse();
+    expect(captions.calls.allArgs()).toEqual([[true], [false]]);
+  });
+
   it('counts one connected phone even across host reconnects, and never counts the TV', () => {
     create();
     party.state.set({...room, guests: 0, participants: 1});
@@ -187,6 +224,52 @@ describe('Party host remote', () => {
       jasmine.clock().tick(3000);
       expect(playback.notice()).toBe('');
     } finally { jasmine.clock().uninstall(); }
+  });
+
+  it('starts both cached replacements before the server replies and never reloads an acknowledged clip', async () => {
+    create();
+    await party.enter();
+    const load = spyOn(PartyPlayer.prototype, 'load').and.resolveTo();
+    const ids = ['videoAAAAAA', 'videoBBBBBB', 'videoCCCCCC'];
+    const snapshot = (play: number): RoomState => ({
+      ...room, phase: 'loading', play, version: play + 1,
+      now: {id: ids[play - 1], title: 'Song ' + play}, backupIds: ids.slice(play),
+    });
+    const reports: string[] = [];
+    fetchSpy.and.callFake(async (_url, init) => {
+      const {play, action} = JSON.parse(init.body);
+      reports.push(action + play);
+      const state = action === 'error' ? snapshot(play + 1) : {...snapshot(play), phase: 'open'};
+      return {ok: true, json: async () => state};
+    });
+    party['apply'](snapshot(1));
+    party['player']['report']('error', 1);
+    party['apply'](snapshot(1)); // stale poll
+    party['player']['report']('error', 2);
+    expect(load.calls.allArgs().map(args => args[1])).toEqual(ids);
+    expect(party.state()?.play).toBe(1);
+    party['player']['report']('playing', 3, 180);
+    await party['events'];
+    expect(reports).toEqual(['error1', 'error2', 'playing3']);
+    expect(party.state()?.now.id).toBe(ids[2]);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it('uses the server choice if another host action superseded the cached clip', async () => {
+    create();
+    await party.enter();
+    const load = spyOn(PartyPlayer.prototype, 'load').and.resolveTo();
+    const state: RoomState = {...room, phase: 'loading', now: {id: 'videoAAAAAA', title: 'A'},
+      backupIds: ['videoBBBBBB']};
+    party['apply'](state);
+    fetchSpy.and.resolveTo({ok: true, json: async () => ({
+      ...state, play: 2, version: 2, now: {id: 'videoCCCCCC', title: 'C'},
+    })});
+    party['player']['report']('error', 1);
+    party['player']['report']('playing', 2, 180);
+    await party['events'];
+    expect(load.calls.allArgs().map(args => args[1])).toEqual(['videoAAAAAA', 'videoBBBBBB', 'videoCCCCCC']);
+    expect(party.state()?.now.id).toBe('videoCCCCCC');
   });
 
   it('applies lobby volume at startup and waits for a real PLAYING event after autoplay is blocked', async () => {

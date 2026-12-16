@@ -7,7 +7,7 @@
   footer small::before {background:#ffb942; box-shadow:0 0 8px #ffac2a88;}
 }
 .note {display:block;margin-top:16px;text-transform:none;letter-spacing:0;line-height:1.6;font-size:11px;}
-.no-fullscreen .display-key {grid-column:1/-1;}
+.tools .display-key:last-child:nth-child(odd) {grid-column:1/-1;}
 .notice-shade {
   position:fixed; inset:0; z-index:5; display:grid; place-items:center;
   background:rgba(0,0,0,.54);

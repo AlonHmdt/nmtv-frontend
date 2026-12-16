@@ -1,4 +1,4 @@
-export type RemoteAction = 'powerOn'|'powerOff'|'watch'|'volumeUp'|'volumeDown'|'mute'|'channelUp'|'channelDown'|'tune'|'fullscreen'|'vcr'|'partyIntro'|'partyToggle'|'partyCancel'|'partyEnter'|'partyStart'|'partyVote'|'partyShuffle'|'partyEnd'|'mixRead'|'mixSave'|'lyrics'|'setup';
+export type RemoteAction = 'powerOn'|'powerOff'|'watch'|'volumeUp'|'volumeDown'|'mute'|'channelUp'|'channelDown'|'tune'|'fullscreen'|'vcr'|'partyIntro'|'partyToggle'|'partyCancel'|'partyEnter'|'partyStart'|'partyCaptions'|'partyVote'|'partyShuffle'|'partyEnd'|'mixRead'|'mixSave'|'lyrics'|'setup';
 export interface RemoteCommand {action:RemoteAction; value?:string}
 export const PLAYBACK_CONFIRMATION_TEXT = {
   fullscreen: 'for fullscreen',
@@ -23,6 +23,7 @@ export interface RemoteState {
   volume?:number;
   fullscreen?:boolean;
   vcr?:boolean;
+  partyCaptions?:boolean;
   notice?:PlaybackNotice|'setup'|'';
   participants?:number;
   roomCode?:string;

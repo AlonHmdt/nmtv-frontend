@@ -61,6 +61,13 @@
           <div class="menu-actions party-display-actions">
             <ng-container *ngTemplateOutlet="phoneKey" />
             <ng-container *ngTemplateOutlet="aboutAction" />
+            <button class="retro-button nmtv-toggle-key" [attr.aria-pressed]="partyCaptions()"
+              [attr.tabindex]="isMenuOpen() ? 0 : -1" (click)="partyCommand.emit('partyCaptions')" aria-label="Captions/Lyrics (YouTube)">
+              <div class="toggle-content">
+                <i aria-hidden="true">🤷</i>
+                <span>Captions/<wbr>Lyrics</span>
+              </div>
+            </button>
             <ng-container *ngTemplateOutlet="displaySettings" />
           </div>
         </div>

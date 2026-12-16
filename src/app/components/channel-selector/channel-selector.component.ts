@@ -53,6 +53,7 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   partyQr = input<string>();
   partyCode = input('');
   partyLobby = input(false);
+  partyCaptions = input(false);
   partyPlaybackRecovery = input(false);
   readonly partyKeys = [
     { label:'Shuffle options', icon:'🔀' },

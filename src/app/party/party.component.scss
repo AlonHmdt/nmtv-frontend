@@ -130,10 +130,14 @@ $option-b: #a6bdf1;
   border: 1px solid #ffffff35;
   box-shadow: 0 6px 18px #0006;
   text-align: left;
-  animation-delay: .5s;
-  animation-fill-mode: both;
 }
-.tv-ballot.animating-out {animation-delay:0s}
+// Let the ballot slide out before the song title slides in.
+@media (prefers-reduced-motion: no-preference) {
+  .after-ballot:not(.animating-out) {
+    animation-delay: .5s;
+    animation-fill-mode: both;
+  }
+}
 .ballot-label {font-size:12px;font-weight:bold;color:#ccc}
 .tv-ballot .ballot-option {
   display: grid;

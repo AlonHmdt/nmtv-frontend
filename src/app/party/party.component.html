@@ -27,7 +27,7 @@
           }
         </div>
       </div>
-      <app-channel-selector [partyRemote]="true" [partyShareTarget]="clipShare()" [partyQr]="invite()?.qr" [partyCode]="room.code"
+      <app-channel-selector [partyRemote]="true" [partyCaptions]="captionsEnabled()" [partyShareTarget]="clipShare()" [partyQr]="invite()?.qr" [partyCode]="room.code"
         [partyLobby]="room.phase==='lobby'" [partyPlaybackRecovery]="playbackRecovery()" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />
       @if (room.phase !== 'lobby' && invite()?.qr; as qr) {
         <figure #joinBadge class="party-join">
@@ -56,7 +56,7 @@
         <div class="playback-help"><p>Playback interrupted</p><button class="retro-button" (click)="sendEvent('retry')">Try again</button></div>
       } @else {
         @if (caption()==='now' && !room.now.bumper) {
-          <div #banner class="overlay playing-now" animate.leave="animating-out"><div class="overlay-content">
+          <div #banner class="overlay playing-now" [class.after-ballot]="afterBallot()" animate.leave="animating-out"><div class="overlay-content">
             <div class="label">PLAYING NOW</div>
             @if (room.now.artist && room.now.song) {
               <div class="artist">{{room.now.artist}}</div>

@@ -1,7 +1,7 @@
 @let primary = mode() === 'remote';
 @let hosting = mode() === 'party' || mode() === 'lobby';
 @let playing = mode() === 'party';
-<main appRemotePress [attr.inert]="notice() ? '' : null" [class.no-fullscreen]="state().device === 'apk'" [class.reconnecting]="reconnecting()" [class.playing]="playing" class="vintage-texture-bg" [class.primary]="primary || hosting" [class.hosting]="hosting">
+<main appRemotePress [attr.inert]="notice() ? '' : null" [class.reconnecting]="reconnecting()" [class.playing]="playing" class="vintage-texture-bg" [class.primary]="primary || hosting" [class.hosting]="hosting">
   <header [attr.inert]="reconnecting() ? '' : null">
     <img src="/images/nmtv-logo-200.png" alt="NMTV">
     <strong>{{hosting ? 'PARTY HOST' : 'STEREO SOUND'}}</strong>
@@ -153,6 +153,12 @@
         </button>
       }
       <button class="retro-button" (click)="about.open()"><i class="bi bi-lightbulb" aria-hidden="true"></i>About NMTV</button>
+      @if (hosting) {
+        <button class="retro-button display-key nmtv-toggle-key" [attr.aria-pressed]="state().partyCaptions ?? false"
+          (click)="send('partyCaptions')" aria-label="Captions/Lyrics (YouTube)">
+          <i aria-hidden="true">🤷</i><span>Captions/<wbr>Lyrics</span>
+        </button>
+      }
         <button class="retro-button display-key nmtv-toggle-key" [attr.aria-pressed]="state().vcr" (click)="send('vcr')">
           <i class="bi bi-magic" aria-hidden="true"></i>VCR Mode
         </button>

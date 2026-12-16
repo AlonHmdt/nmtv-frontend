@@ -3,7 +3,7 @@ import { Directive, ElementRef, inject, OnDestroy, signal } from '@angular/core'
 @Directive({
   selector: 'details[appExpandLyrics]', exportAs: 'expandLyrics',
   standalone: true,
-  host: { '(toggle)': 'toggle()', '(window:message)': 'onMessage($event)' },
+  host: { '(toggle)': 'toggle()' },
 })
 export class ExpandLyrics implements OnDestroy {
   private readonly details = inject<ElementRef<HTMLDetailsElement>>(ElementRef).nativeElement;
@@ -39,14 +39,6 @@ export class ExpandLyrics implements OnDestroy {
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(measure);
       this.observer.observe(this.details);
-    }
-  }
-
-  onMessage(event: MessageEvent) {
-    if (event.data?.type !== 'lyrics-unavailable') return;
-    const frame = this.details.querySelector('iframe');
-    if (frame && event.source === frame.contentWindow && frame.src.endsWith('#' + event.data.id)) {
-      frame.style.height = '104px';
     }
   }
 

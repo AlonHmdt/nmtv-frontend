@@ -58,6 +58,18 @@ describe('Phone remote', () => {
     expect(find('.accept')).toBeNull();
   });
 
+  it('offers captions only to the party host and reflects the TV preference', () => {
+    const button = () => find('[aria-label="Captions/Lyrics (YouTube)"]');
+    expect(button()).toBeNull();
+    update({mode: 'lobby'});
+    expect(button().textContent).toContain('🤷Captions/Lyrics');
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    button().click();
+    expect(phone.send).toHaveBeenCalledWith('partyCaptions', undefined);
+    update({mode: 'party', partyCaptions: true});
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('reports mute without highlighting the key on either handset', () => {
     for (const mode of ['remote', 'party'] as const) {
       update({mode, muted:true});

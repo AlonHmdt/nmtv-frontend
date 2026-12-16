@@ -20,9 +20,10 @@
     mount.dataset.songId = id;
     document.body.append(mount);
     function unavailable() {
-      if (mount.innerText.trim()) return;
+      // Genius can render beside the original link or replace it with an iframe.
+      if (document.body.innerText.trim() || document.querySelector('iframe')) return;
       mount.textContent = 'Lyrics couldn’t load here. Try the Genius link below.';
-      parent.postMessage({type:'lyrics-unavailable',id}, '*');
+      if (!mount.isConnected) document.body.append(mount);
     }
     window.addEventListener('error', event => {
       if (event.target instanceof HTMLScriptElement) unavailable();
