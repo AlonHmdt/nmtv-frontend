@@ -12,9 +12,11 @@
       </div>
     </div>
     <p id="party-beta-warning">Party Mode is still in development. You may run into bugs.</p>
-    <app-party-channels [selected]="selected()" (toggle)="toggle($event)" />
-    <div class="party-intro-actions nmtv-dialog-actions">
-      <button class="nmtv-dialog-action" (click)="dialog.close()">Stay here</button>
-      <button class="nmtv-dialog-action nmtv-dialog-action--primary" autofocus (click)="dialog.close(); enter.emit()">Take me to the party <span aria-hidden="true">▶</span></button>
+    <div class="party-selection retro-inset-panel">
+      <app-party-channels [selected]="selected()" (toggle)="toggle($event)" />
+      <div class="party-intro-actions nmtv-dialog-actions">
+        <button class="nmtv-dialog-action" (click)="dialog.close()">Stay here</button>
+        <button class="nmtv-dialog-action nmtv-dialog-action--primary" autofocus (click)="dialog.close(); enter.emit()">Take me to the party <span aria-hidden="true">▶</span></button>
+      </div>
     </div>
   </dialog>

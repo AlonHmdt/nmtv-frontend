@@ -9,7 +9,7 @@ export const partyIds = [Channel.ROCK, Channel.HIP_HOP, Channel.DECADE_2000S, Ch
     <div class="heading">Pick your channels
       <output>{{ selected().length === 1 ? 'Keep one on' : selected().length + ' / ' + channels.length }}</output>
     </div>
-    <div class="bank retro-inset-panel" role="group" aria-label="Party channels">
+    <div class="bank" role="group" aria-label="Party channels">
       @for (channel of channels; track channel.id) {
         <button type="button" class="retro-button nmtv-toggle-key"
           [attr.aria-pressed]="selected().includes(channel.id)"

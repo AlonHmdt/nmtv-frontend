@@ -26,7 +26,8 @@
 #party-beta-warning {margin:15px 2px; color:#ddd5bf; font-size:12px; line-height:1.55;}
 
 
-app-party-channels {margin:15px 0;}
+.party-selection {margin:0 -12px -10px; padding:12px 11px 10px;}
+app-party-channels {margin:0 0 4px;}
 .party-intro-actions .nmtv-dialog-action:focus {outline:3px solid white; outline-offset:2px;}
 @media(min-width:521px) {
   .party-intro-actions .nmtv-dialog-action {font-size:14px; min-height:48px;}
@@ -35,5 +36,5 @@ app-party-channels {margin:15px 0;}
   .party-intro {padding:8px 14px 14px; max-height:98vh;}
   .party-intro-screen {padding:10px;}
   .party-intro-screen p {font-size:12px;}
-  #party-beta-warning, app-party-channels {margin:9px 0;}
+  #party-beta-warning {margin:9px 0;}
 }
