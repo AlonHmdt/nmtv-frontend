@@ -75,6 +75,18 @@ export class PartyComponent implements OnInit, OnDestroy {
   });
   @ViewChild('screen', { static: true }) screen!: ElementRef<HTMLElement>;
   state = signal<RoomState | null>(null);
+  readonly voteLabel = computed(() => {
+    const room = this.state();
+    if (!room || room.now.bumper) return '';
+    if (room.phase === 'locked' && room.result) {
+      return room.result.counts.some(count => count > 0) ? 'VOTES ARE IN!' : 'PARTY PICK!';
+    }
+    if (room.phase !== 'open' && room.phase !== 'paused') return '';
+    const count = room.voteCount ?? 0;
+    if (!count) return 'PICK THE NEXT CLIP!';
+    return count === 1 ? '1 VOTE IN' : `${count} VOTES IN`;
+  });
+
   readonly participants = computed(() => {
     const room = this.state();
     if (!room) return 0;

@@ -16,6 +16,7 @@ export interface RoomState {
   };
   options: string[];
   vote: number | null;
+  voteCount?: number;
   canVote?: boolean;
   hostVoting?: boolean;
   voteVersion: number;

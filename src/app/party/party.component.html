@@ -20,12 +20,14 @@
             <button class="header-menu-btn" (click)="remote.setMenuOpen(true)" aria-label="Open remote"></button>
           }
         </div>
-        <div class="playlist-name-badge party-status">
-          <div>{{participants()}} in the party</div>
-          @if (room.phase === 'open' && seconds() !== null) {
-            <div class="vote-clock" role="timer">Voting closes in <strong>{{seconds()}}s</strong></div>
-          }
-        </div>
+        @if (voteLabel(); as label) {
+          <div class="playlist-name-badge party-status">
+            <div>{{label}}</div>
+            @if (room.phase === 'open' && seconds() !== null) {
+              <div class="vote-clock" role="timer">Voting closes in <strong>{{seconds()}}s</strong></div>
+            }
+          </div>
+        }
       </div>
       <app-channel-selector [partyRemote]="true" [partyCaptions]="captionsEnabled()" [partyShareTarget]="clipShare()" [partyQr]="invite()?.qr" [partyCode]="room.code"
         [partyLobby]="room.phase==='lobby'" [partyPlaybackRecovery]="playbackRecovery()" [canShuffle]="room.phase==='open' && !room.shaken" (partyCommand)="control($event)" />

@@ -60,6 +60,23 @@ describe('Party host remote', () => {
     sessionStorage.removeItem('party.host');
   });
 
+  it('shows the current vote total and distinguishes a draw from an empty ballot', () => {
+    create();
+    party.state.set(room);
+    expect(party.voteLabel()).toBe('');
+    for (const [voteCount, label] of ['PICK THE NEXT CLIP!', '1 VOTE IN', '2 VOTES IN'].entries()) {
+      party.state.set({...room, phase: 'open', voteCount});
+      expect(party.voteLabel()).toBe(label);
+    }
+    const result = {clip: room.now, title: 'A', titles: ['A', 'B'], winner: 0, tied: true, counts: [1, 1]};
+    party.state.set({...room, phase: 'locked', result});
+    expect(party.voteLabel()).toBe('VOTES ARE IN!');
+    party.state.set({...room, phase: 'locked', result: {...result, counts: [0, 0]}});
+    expect(party.voteLabel()).toBe('PARTY PICK!');
+    party.state.set({...room, phase: 'break', now: {title: 'Break', bumper: true}, result});
+    expect(party.voteLabel()).toBe('');
+  });
+
   it('shows the TV ballot before Playing Now for ten seconds each', async () => {
     create();
     await party.enter();
