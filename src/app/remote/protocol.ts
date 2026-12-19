@@ -26,6 +26,8 @@ export interface RemoteState {
   partyCaptions?:boolean;
   notice?:PlaybackNotice|'setup'|'';
   participants?:number;
+  voteCount?:number;
+  tuning?:boolean;
   roomCode?:string;
   invite?:string;
   options?:string[];

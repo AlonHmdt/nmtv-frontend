@@ -1,4 +1,5 @@
 import { PlaybackCheck, PlaybackSample } from '../remote/playback-check';
+import { BallotPanel } from './ballot-panel';
 import { RemotePress } from '../remote/remote-press';
 import { ExpandLyrics } from '../remote/expand-lyrics';
 import { GuestExitComponent } from './guest-exit.component';
@@ -48,7 +49,7 @@ const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
 type ExitAction = Extract<RemoteAction, 'partyEnd' | 'powerOff' | 'watch'>;
 
 @Component({
-  standalone: true, imports:[RemotePress, ExpandLyrics, GuestExitComponent, PlaybackOverlayComponent, PlaybackNoticeComponent, RotatePhone, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
+  standalone: true, imports:[BallotPanel, RemotePress, ExpandLyrics, GuestExitComponent, PlaybackOverlayComponent, PlaybackNoticeComponent, RotatePhone, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
   styleUrls: ['../../styles/_broadcast-brand.scss', './party.component.scss', './party-banners.scss'],
@@ -242,6 +243,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   private timer?: number;
   private fetching = false;
   private refreshOnReturn = false;
+  readonly syncingVotes = signal(false);
   private loadingInviteFor?: Session;
   private mediaPlay = 0;
   private mediaId = '';
@@ -339,6 +341,8 @@ export class PartyComponent implements OnInit, OnDestroy {
           partyEnabled: environment.partyMode,
           device: this.isAndroidTv ? 'apk' : this.helpers.isTvBrowser() ? 'tv' : 'desktop',
           participants,
+          voteCount: room?.voteCount ?? 0,
+          tuning: room?.phase === 'loading',
           roomCode: room?.code ?? '',
           invite,
           title: clip?.bumper ? '' : clip?.title.slice(0, 200) ?? '',
@@ -484,10 +488,10 @@ export class PartyComponent implements OnInit, OnDestroy {
       const session = this.session;
       // Send the hidden heartbeat even if a foreground poll is still running.
       if (session) void request(session.code + '/state', 'GET', undefined, session.token, true).catch(() => {});
-    } else if (this.fetching) {
-      this.refreshOnReturn = true;
-    } else {
-      void this.poll();
+    } else if (this.session) {
+      this.syncingVotes.set(true);
+      if (this.fetching) this.refreshOnReturn = true;
+      else void this.poll();
     }
   }
 
@@ -678,6 +682,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
   }
   private reset() {
+    this.syncingVotes.set(false);
     this.lyricsAvailablePlay = undefined;
     this.lyricsOpenedPlay = undefined;
     if (!this.host) localStorage.removeItem('party.lastGuest');
@@ -738,6 +743,7 @@ export class PartyComponent implements OnInit, OnDestroy {
           this.playbackCheck.schedule();
         }
         this.apply(state);
+        if (!this.refreshOnReturn) this.syncingVotes.set(false);
         if (this.active && state.code === session.code) this.heartbeat.sample();
         if (this.host && this.state()?.play === state.play) {
           this.player.checkProgress(state.play, this.playbackSuspended() || this.playbackRecovery() ||
@@ -770,7 +776,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   async vote(choice: number | null) {
     const state = this.state(),
       session = this.session;
-    if (!state || !session || this.busy() || (this.host ? !this.hostBallot(state) : state.canVote === false)) return;
+    if (!state || !session || this.busy() || this.syncingVotes() || (this.host ? !this.hostBallot(state) : state.canVote === false)) return;
     this.busy.set(true);
     this.notice.set('');
     try {
@@ -1021,7 +1027,7 @@ export class PartyComponent implements OnInit, OnDestroy {
     if (this.host && this.phone.enabled) {
       this.playback.dismissNotice();
       this.phone.update({
-        mode: 'remote', participants: 0, roomCode: '', invite: '', options: [], shuffled: false, ballot: '', vote: null,
+        mode: 'remote', participants: 0, voteCount: 0, tuning: false, roomCode: '', invite: '', options: [], shuffled: false, ballot: '', vote: null,
         title: '', videoId: '', lyrics: '', partyCaptions: false,
       });
     }

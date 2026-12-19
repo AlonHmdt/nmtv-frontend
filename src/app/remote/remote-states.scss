@@ -57,6 +57,8 @@ dialog .end-party {
   background:linear-gradient(145deg,#602e2c,#401d1d);
 }
 
+app-ballot-panel {flex:1}
+.reconnecting .keys > app-ballot-panel {opacity:1;filter:none}
 .playing .option {
   @include vote-key;
 }

@@ -67,17 +67,20 @@
 
         </div>
       }
-      <section class="party retro-inset-panel">
-        <div class="guests">
-          <strong>{{playing ? (state().ballot ? 'Pick the next clip' : 'Voting closed') : '🎉 Party Mode'}}</strong>
-          <span><i class="bi bi-people-fill" aria-hidden="true"></i> {{state().participants ?? 0}} in the party</span>
-        </div>
-        @if (mode() === 'lobby') {
+      @if (!playing) {
+        <section class="party retro-inset-panel">
+          <div class="guests">
+            <strong>🎉 Party Mode</strong>
+            <span><i class="bi bi-people-fill" aria-hidden="true"></i> {{state().participants ?? 0}} in the party</span>
+          </div>
           <div class="room">
             @if (guestQr()) { <img class="nmtv-qr" [src]="guestQr()" alt="Guest invitation QR code"> }
             <div><small>Room code</small><strong>{{state().roomCode}}</strong></div>
           </div>
-        } @else {
+        </section>
+      } @else {
+        <app-ballot-panel [count]="state().voteCount ?? 0" [closed]="!state().ballot"
+          [waiting]="reconnecting() ? 'sync' : state().tuning ? 'song' : null">
           <div class="choices" aria-live="polite">
             @for (offset of [0,1]; track offset) {
               <button data-haptic="vote" class="option" [disabled]="!state().ballot" [attr.aria-pressed]="state().vote === offset"
@@ -91,8 +94,8 @@
           @if (state().ballot && state().vote != null) {
             <div class="vote-receipt"><span role="status">✓ Vote counted</span><button (click)="vote(null)">Undo</button></div>
           }
-        }
-      </section>
+        </app-ballot-panel>
+      }
     }
     @if (primary && !choosingParty()) {
       <div class="feature-keys">

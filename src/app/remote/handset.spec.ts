@@ -80,6 +80,25 @@ describe('Phone remote', () => {
     }
   });
 
+  it('shows the ballot total and blocks stale choices until the next song is ready', async () => {
+    update({mode:'party', options:['First','Second'], ballot:'ABCDEF:4:2', voteCount:0});
+    expect(find('.ballot-head span').textContent).toBe('Voting open');
+    update({voteCount:1});
+    expect(find('.ballot-head span').textContent).toBe('1 vote in');
+    update({voteCount:2});
+    expect(find('.ballot-head span').textContent).toBe('2 votes in');
+    update({tuning:true});
+    view.componentInstance.vote(1);
+    expect(phone.send).not.toHaveBeenCalled();
+    expect(find('app-ballot-panel .lcd')).toBeNull();
+    await new Promise(resolve => setTimeout(resolve, 350));
+    view.detectChanges();
+    expect(find('app-ballot-panel .lcd').textContent).toContain('Tuning in');
+    update({tuning:false, ballot:'ABCDEF:5:0', voteCount:0});
+    await view.whenStable();
+    expect(find('app-ballot-panel .lcd')).toBeNull();
+  });
+
   it('binds host votes to the displayed room, round and revision and supports undo', () => {
     update({mode:'party', options:['First', 'Second'], ballot:'ABCDEF:4:2', vote:null});
     find('.option').click();

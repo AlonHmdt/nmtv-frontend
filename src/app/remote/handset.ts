@@ -1,3 +1,4 @@
+import { BallotPanel } from '../party/ballot-panel';
 import { PartyChannels } from '../components/party-intro/party-channels';
 import { HandsetLyrics } from './handset-lyrics';
 import { RemotePress } from '../remote/remote-press';
@@ -18,7 +19,7 @@ import { PLAYBACK_CONFIRMATION_TEXT, RemoteAction, remoteConfirmKey } from './pr
 
 @Component({
   selector:'app-handset',
-  imports:[PartyChannels, RemotePress, HandsetLyrics, ExpandLyrics, RotatePhone, RemoteMix, AboutModalComponent, InstallModalComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
+  imports:[BallotPanel, PartyChannels, RemotePress, HandsetLyrics, ExpandLyrics, RotatePhone, RemoteMix, AboutModalComponent, InstallModalComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
   templateUrl:'./handset.html',
   styleUrls:['./remote-preview.scss','./remote-song.scss','./remote-states.scss']
 })
@@ -56,7 +57,7 @@ export class Handset {
       return;
     }
     // A mobile browser can freeze a socket without dispatching a close event.
-    const suspended = this.hiddenAt && Date.now() - this.hiddenAt > 20000;
+    const suspended = this.hiddenAt && (this.mode() === 'party' || Date.now() - this.hiddenAt > 20000);
     this.hiddenAt = 0;
     if (this.remote.paired() && (suspended || this.remote.status() === 'lost')) this.remote.retry();
   }
@@ -164,7 +165,7 @@ export class Handset {
 
   vote(choice: number | null) {
     const {ballot, vote} = this.state();
-    if (ballot && choice !== vote) this.send('partyVote', ballot + ':' + (choice ?? 'x'));
+    if (!this.reconnecting() && !this.state().tuning && ballot && choice !== vote) this.send('partyVote', ballot + ':' + (choice ?? 'x'));
   }
 
   async shareInvite() {

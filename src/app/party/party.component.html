@@ -108,7 +108,11 @@
         <div class="guest-remote vintage-texture-bg">
           <header class="handset-head"><img src="/images/nmtv-logo-200.png" alt="NMTV"><h1>PARTY MODE</h1></header>
           <div class="remote-display" aria-live="polite">
-            <div class="display-head"><span class="lamp"></span>{{room.phase==='lobby'?'CONNECTED':'ON AIR'}}<small>{{room.code}}</small></div>
+            <div class="display-head"><span class="lamp"></span>{{room.phase==='lobby'?'CONNECTED':'ON AIR'}}
+              @if (room.phase === 'open' && !syncingVotes() && seconds() !== null) {
+                <span class="time-left" role="timer">{{seconds()}}s left</span>
+              }
+              <small>{{room.code}}</small></div>
             @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{participants()}} in the party</p> }
             @else if (room.result && room.phase === 'locked' && !room.now.bumper) {
               <div class="guest-result" role="status">
@@ -126,16 +130,18 @@
               @if (!room.now.bumper && room.now.year; as year) { <p class="clip-year">({{year}})</p> }
             }
           </div>
-          @if (room.canVote !== false && (room.phase==='open' || room.phase==='paused')) {
-            <div class="ballot-head"><h3>Pick the next clip</h3><span>{{room.phase==='paused'?'Paused':seconds()===null?'Voting open':seconds()+'s left'}}</span></div>
-            <div class="choices retro-inset-panel">
-              @for (title of room.options; track $index) {
-                <button data-haptic="vote" class="choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||room.phase!=='open'" (click)="vote($index)">
-                  <b>{{$index===0?'A':'B'}}</b><span>{{title}}</span>@if(room.vote===$index){<strong>✓</strong>}
-                </button>
-              }
-            </div>
-            @if(room.vote!==null){<div class="receipt"><span aria-live="polite">✓ Vote counted</span><button (click)="vote(null)" [disabled]="busy()||room.phase!=='open'">Undo</button></div>}
+          @if (room.canVote !== false && (room.phase === 'open' || room.phase === 'paused' || room.phase === 'loading' || syncingVotes())) {
+            <app-ballot-panel [count]="room.voteCount ?? 0" [paused]="room.phase === 'paused'"
+              [waiting]="syncingVotes() ? 'sync' : room.phase === 'loading' ? 'song' : null">
+              <div class="choices">
+                @for (title of room.options; track $index) {
+                  <button data-haptic="vote" class="choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||syncingVotes()||room.phase!=='open'" (click)="vote($index)">
+                    <b>{{$index===0?'A':'B'}}</b><span>{{title}}</span>@if(room.vote===$index){<strong>✓</strong>}
+                  </button>
+                }
+              </div>
+              @if(room.vote!==null){<div class="receipt"><span aria-live="polite">✓ Vote counted</span><button (click)="vote(null)" [disabled]="busy()||syncingVotes()||room.phase!=='open'">Undo</button></div>}
+            </app-ballot-panel>
           } @else if(room.phase==='stalled') {<p>Waiting for the host to resume playback.</p>}
           @for (genius of room.songInfo?.genius ? [room.songInfo!.genius!] : []; track genius.id) {
             <details #lyrics appExpandLyrics class="song-lyrics" (toggle)="lyrics.open && trackLyrics(true)">
