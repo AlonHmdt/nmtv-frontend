@@ -80,7 +80,7 @@
         </section>
       } @else {
         <app-ballot-panel [count]="state().voteCount ?? 0" [closed]="!state().ballot"
-          [waiting]="reconnecting() ? 'sync' : state().tuning ? 'song' : null">
+          [waiting]="reconnecting() || !!state().tuning">
           <div class="choices" aria-live="polite">
             @for (offset of [0,1]; track offset) {
               <button data-haptic="vote" class="option" [disabled]="!state().ballot" [attr.aria-pressed]="state().vote === offset"

@@ -80,6 +80,15 @@ describe('Phone remote', () => {
     }
   });
 
+  it('uses the same tuning display when reconnecting to a party', async () => {
+    update({mode:'party', ballot:'ABCDEF:4:2'});
+    status.set('reconnecting');
+    view.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 350));
+    view.detectChanges();
+    expect(find('app-ballot-panel .lcd').textContent.trim()).toBe('Tuning in…');
+  });
+
   it('shows the ballot total and blocks stale choices until the next song is ready', async () => {
     update({mode:'party', options:['First','Second'], ballot:'ABCDEF:4:2', voteCount:0});
     expect(find('.ballot-head span').textContent).toBe('Voting open');

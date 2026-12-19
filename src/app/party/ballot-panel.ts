@@ -21,7 +21,7 @@ import { Component, effect, input, signal } from '@angular/core';
               <i [style.animation-delay.ms]="segment * 85 - 1300"></i>
             }
           </div>
-          {{waiting() === 'sync' ? 'Syncing votes…' : 'Tuning in…'}}
+          Tuning in…
         </div>
       }
     </div>
@@ -32,7 +32,7 @@ export class BallotPanel {
   readonly count = input(0);
   readonly paused = input(false);
   readonly closed = input(false);
-  readonly waiting = input<'sync' | 'song' | null>(null);
+  readonly waiting = input(false);
   readonly segments = Array.from({length: 16}, (_, i) => i);
   readonly visible = signal(false);
 

@@ -132,7 +132,7 @@
           </div>
           @if (room.canVote !== false && (room.phase === 'open' || room.phase === 'paused' || room.phase === 'loading' || syncingVotes())) {
             <app-ballot-panel [count]="room.voteCount ?? 0" [paused]="room.phase === 'paused'"
-              [waiting]="syncingVotes() ? 'sync' : room.phase === 'loading' ? 'song' : null">
+              [waiting]="syncingVotes() || room.phase === 'loading'">
               <div class="choices">
                 @for (title of room.options; track $index) {
                   <button data-haptic="vote" class="choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||syncingVotes()||room.phase!=='open'" (click)="vote($index)">
