@@ -30,6 +30,7 @@ $option-b: #a6bdf1;
 .lobby-qr {width:min(48vw,29vh,190px)}
 .host {
   --party-join-qr-size: 80px;
+  --party-join-badge-width: 96px;
 }
 .party-join {
   position: fixed;
@@ -41,6 +42,7 @@ $option-b: #a6bdf1;
   display: grid;
   justify-items: center;
   gap: 4px;
+  width: var(--party-join-badge-width);
   margin: 0;
   pointer-events: none;
 
@@ -50,6 +52,7 @@ $option-b: #a6bdf1;
     color: #f5f5f5;
     background: #161616;
     font: 700 10px/1.2 'Roboto Mono', monospace;
+    white-space: nowrap;
   }
 
   img {
@@ -63,6 +66,7 @@ $option-b: #a6bdf1;
 @media (max-width: 1024px) {
   .host {
     --party-join-qr-size: 66px;
+    --party-join-badge-width: 84px;
     .party-join figcaption {
       font-size: 9px;
       padding: 4px;

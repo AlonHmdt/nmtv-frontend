@@ -279,13 +279,14 @@ export class PartyComponent implements OnInit, OnDestroy {
   private readonly ballotRound = computed(() => this.state()?.round);
 
   private layoutBanner(banner: HTMLElement, badge?: HTMLElement) {
-    // Measure at the shared broadcast baseline, independent of the slide animation.
     banner.style.removeProperty('bottom');
-    if (badge) {
+    const layout = getComputedStyle(banner);
+    // Compact layouts reserve QR space in CSS. Use collision clearance for the TV layout.
+    if (badge && layout.getPropertyValue('--compact-broadcast-banner').trim() !== '1') {
       const gap = 10;
       const qr = badge.getBoundingClientRect();
       const right = banner.getBoundingClientRect().right;
-      const baseline = parseFloat(getComputedStyle(banner).bottom);
+      const baseline = parseFloat(layout.bottom);
       const clearance = document.documentElement.clientHeight - qr.top + gap;
       if (right + gap > qr.left && baseline < clearance) {
         banner.style.bottom = Math.ceil(clearance) + 'px';
@@ -297,11 +298,11 @@ export class PartyComponent implements OnInit, OnDestroy {
     const titles = Array.from(banner.querySelectorAll<HTMLElement>('.ballot-option span'));
     if (!titles.length) return;
     // Keep the two options at the same size. Reserve ellipsis for exceptionally long titles.
-    let size = parseFloat(getComputedStyle(titles[0]).fontSize);
+    const size = parseFloat(getComputedStyle(titles[0]).fontSize);
     const ratio = Math.min(...titles.map(title => title.clientWidth / title.scrollWidth));
     if (ratio < 1) {
-      size = Math.max(10, Math.floor(size * ratio * 2) / 2);
-      banner.style.setProperty('--ballot-font', size + 'px');
+      const adjustedSize = Math.max(10, Math.floor(size * ratio * 2) / 2);
+      banner.style.setProperty('--ballot-font', adjustedSize + 'px');
     }
   }
 

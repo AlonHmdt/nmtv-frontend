@@ -57,6 +57,8 @@
   }
 }
 
+.menu-close-anchor { display: none; }
+
 .remote-header {
   display: flex;
   justify-content: space-between;
@@ -607,6 +609,37 @@ button:focus-visible {
 @media(orientation:landscape) and (max-height:490px) {
   .side-menu {display:flex;flex-direction:column;height:auto;padding:6px 10px 42px;width:min(96vw,600px);}
   .remote-header {padding:0 6px 4px;margin:0 0 6px;}
+  .remote-header .model-text {padding-inline-end:44px;}
+
+  .menu-close-anchor {
+    display: block;
+    position: sticky;
+    top: max(6px, env(safe-area-inset-top, 0px));
+    z-index: 2;
+    order: -1;
+    align-self: flex-end;
+    flex: 0 0 0;
+    width: 44px;
+  }
+
+  .menu-close-anchor .nmtv-menu-close {
+    // Center the touch target on the logo in the landscape header.
+    top: -10px;
+    right: 0;
+    color: #dedede;
+
+    &::before {
+      width: 26px;
+      height: 26px;
+      border-color: #ffffff3b;
+    }
+
+    &::after {
+      width: 10px;
+      height: 10px;
+    }
+  }
+
   .features {margin-bottom:6px;}
   .features button {min-height:38px;font-size:11px;}
   .channel-list .channel-item {height:46px;gap:2px;}

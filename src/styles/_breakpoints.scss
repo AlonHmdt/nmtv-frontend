@@ -61,6 +61,8 @@ $landscape: '(max-width: 1366px) and (orientation: landscape) and (max-height: 1
 // Used for: compact headers, condensed controls, horizontal layouts
 $short-landscape: '(max-height: 500px) and (orientation: landscape)';
 
+$compact-broadcast-landscape: '(max-height: 460px) and (orientation: landscape)';
+
 // -----------------------------------------------------------------------------
 // PRECISION BREAKPOINTS (Granular Targeting)
 // -----------------------------------------------------------------------------
@@ -69,6 +71,7 @@ $short-landscape: '(max-height: 500px) and (orientation: landscape)';
 
 // Phones only (portrait)
 $phone-portrait: '(max-width: 600px) and (orientation: portrait)';
+$short-phone-portrait: '#{$phone-portrait} and (max-height: 640px)';
 
 // Tablets only (portrait) - distinct from phones
 $tablet-portrait: '(min-width: 601px) and (max-width: 1024px) and (orientation: portrait)';

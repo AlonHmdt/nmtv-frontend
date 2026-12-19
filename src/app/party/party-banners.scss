@@ -1,3 +1,5 @@
+@use '../../styles/breakpoints' as *;
+
 @media (orientation: landscape) {
   .tv-ballot .ballot-option {
     grid-template-columns: 38px minmax(0, 1fr);
@@ -10,24 +12,80 @@
     }
   }
 }
-@media (orientation: landscape) and (max-height: 460px) {
+
+@media #{$compact-broadcast-landscape}, #{$phone-portrait} {
   .tv-ballot.overlay {
-    padding: 9px 12px 5px;
+    width: auto;
+
     .ballot-option {
-      grid-template-columns: 26px minmax(0, 1fr);
+      grid-template-columns: 23px minmax(0, 1fr);
       gap: 8px;
-      padding: 5px 0;
-      b {font-size: 18px}
-      span {letter-spacing: normal}
+      padding: 4px 0;
+
+      b { font-size: 16px; padding-left: 2px; }
+      span { font-size: var(--ballot-font, 12px); letter-spacing: 0.02em; }
+    }
+
+    .ballot-label { font-size: 10px; letter-spacing: 0.1em; }
+  }
+
+  .overlay.playing-next {
+    .overlay-content { display: block; }
+    .winner { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+    .winner-clip { max-width: 100%; }
+    .winner-votes { font-size: 10px; line-height: 1.1; }
+    .other-choice {
+      flex-wrap: nowrap;
+      font-size: 10px;
+      margin-top: 5px;
+      padding-top: 4px;
+      letter-spacing: 0.02em;
+
+      span:first-child {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
     }
   }
-  .overlay.playing-next {
-    padding: 10px 16px;
-    .label,.artist {margin-bottom: 3px}
-    .artist {font-size: 13px}
-    .song,.title {font-size: 16px}
-    .winner {gap: 2px}
-    .winner-votes {font-size: 12px}
-    .other-choice {font-size: 10px; margin-top: 5px; padding-top: 4px}
+}
+
+@media #{$compact-broadcast-landscape} {
+  .host .overlay {
+    // Reserve the full join badge, including the caption and the safe-area inset.
+    --compact-banner-right: calc(max(16px, env(safe-area-inset-right, 0px)) + var(--party-join-badge-width) + 12px);
   }
+
+  .overlay.playing-next .winner-clip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 3px 8px;
+  }
+}
+
+@media #{$phone-portrait} {
+  .host .overlay {
+    --portrait-banner-room: calc(222px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .tv-ballot .ballot-option span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .playing-next .winner-clip .song { -webkit-line-clamp: 1; }
+}
+
+@media #{$short-phone-portrait} {
+  .host .overlay {
+    // On short phones the banner can use the space beside the QR above the controls.
+    --portrait-banner-room: calc(162px + env(safe-area-inset-bottom, 0px));
+    --compact-banner-right: calc(max(16px, env(safe-area-inset-right, 0px)) + var(--party-join-badge-width) + 8px);
+  }
+
+  .tv-ballot .ballot-option span { -webkit-line-clamp: 1; }
 }

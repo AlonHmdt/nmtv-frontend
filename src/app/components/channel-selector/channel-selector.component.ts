@@ -303,8 +303,8 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
     if (!menuElement) return;
 
     this.focusableElements = Array.from(
-      menuElement.querySelectorAll('[tabindex="0"]')
-    ) as HTMLElement[];
+      menuElement.querySelectorAll<HTMLElement>('[tabindex="0"]')
+    ).filter(element => element.getClientRects().length > 0);
     this.currentFocusIndex = 0;
   }
 

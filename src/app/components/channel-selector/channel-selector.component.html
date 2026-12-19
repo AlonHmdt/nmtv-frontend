@@ -40,6 +40,12 @@
         (keydown.enter)="onStereoClick()">STEREO SOUND</span>
     </div>
 
+    @if (isMenuOpen()) {
+      <div class="menu-close-anchor">
+        <button type="button" class="nmtv-menu-close" tabindex="0" aria-label="Close menu" (click)="toggleMenu()"></button>
+      </div>
+    }
+
     @if (partyRemote()) {
       <div class="party-remote-body">
         <app-party-invite class="remote-invite retro-inset-panel" [qr]="partyQr()" [code]="partyCode()" />

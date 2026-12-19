@@ -214,7 +214,7 @@
   position: fixed;
   left: 50%;
   bottom: 10%;
-  transform: translateX(-50%);
+  transform: translateX(var(--banner-shift-x, -50%));
   background: rgba(0, 0, 0, 0.8);
   padding: 20px 40px;
   border-radius: 10px;
@@ -330,27 +330,114 @@
   }
 }
 
+@media #{$compact-broadcast-landscape}, #{$phone-portrait} {
+  .overlay {
+    --compact-broadcast-banner: 1;
+    --banner-shift-x: 0%;
+    --banner-slide-distance: 12px;
+
+    left: var(--compact-banner-left);
+    right: var(--compact-banner-right);
+    width: auto;
+    max-width: none;
+    padding: 8px 12px;
+    pointer-events: none;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .playing-now {
+    background: rgba(14, 14, 14, 0.9);
+    border: 1px solid #ffffff20;
+  }
+
+  .overlay .overlay-content {
+    overflow-wrap: anywhere;
+
+    .label { font-size: 10px; margin-bottom: 4px; letter-spacing: 0.12em; }
+    .artist { font-size: 13px; margin-bottom: 3px; letter-spacing: 0.05em; }
+    .song, .title { font-size: 14px; line-height: 1.22; margin: 0; letter-spacing: 0.03em; }
+    .year { font-size: 10px; letter-spacing: 0; }
+  }
+}
+
+@media #{$compact-broadcast-landscape} {
+  .overlay {
+    --compact-banner-left: max(104px, calc(96px + env(safe-area-inset-left, 0px)));
+    --compact-banner-right: max(112px, calc(96px + env(safe-area-inset-right, 0px)));
+
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .overlay .overlay-content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 3px 8px;
+
+    .label { flex-basis: 100%; margin-bottom: 1px; }
+    .artist { margin: 0; }
+
+    .artist, .song, .title {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+@media #{$phone-portrait} {
+  .overlay {
+    --compact-banner-left: max(14px, env(safe-area-inset-left, 0px));
+    --compact-banner-right: max(14px, env(safe-area-inset-right, 0px));
+
+    // Align to the lower edge of the centered 16:9 picture within the player.
+    top: min(calc(50% + min(28.125vw, 50%) + 8px), calc(100% - var(--portrait-banner-room, 94px)));
+    bottom: auto;
+    padding: 7px 12px;
+  }
+
+  .overlay .overlay-content {
+    .artist, .song, .title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
+
+    .artist { -webkit-line-clamp: 1; }
+  }
+}
+
+@media #{$short-phone-portrait} {
+  .overlay .overlay-content {
+    .artist, .song, .title { -webkit-line-clamp: 1; }
+  }
+}
+
 // ============================================================================
 @keyframes slideUp {
   from {
-    transform: translate(-50%, 100%);
+    transform: translate(var(--banner-shift-x, -50%), var(--banner-slide-distance, 100%));
     opacity: 0;
   }
 
   to {
-    transform: translateX(-50%);
+    transform: translateX(var(--banner-shift-x, -50%));
     opacity: 1;
   }
 }
 
 @keyframes slideDown {
   from {
-    transform: translateX(-50%);
+    transform: translateX(var(--banner-shift-x, -50%));
     opacity: 1;
   }
 
   to {
-    transform: translate(-50%, 100%);
+    transform: translate(var(--banner-shift-x, -50%), var(--banner-slide-distance, 100%));
     opacity: 0;
   }
 }
