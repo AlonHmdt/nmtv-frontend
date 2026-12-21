@@ -34,7 +34,8 @@ export class PwaService {
             const userAgent = navigator.userAgent || navigator.vendor || (window as any).opera;
             const platform = (navigator as any).userAgentData?.platform || navigator.platform || 'unknown';
 
-            if (/iPad|iPhone|iPod/.test(userAgent) && !(window as any).MSStream) {
+            const isIPadDesktopMode = /Macintosh/.test(userAgent) && navigator.maxTouchPoints > 1;
+            if (isIPadDesktopMode || (/iPad|iPhone|iPod/.test(userAgent) && !(window as any).MSStream)) {
                 this.isIOS.set(true);
             } else if (/android/i.test(userAgent)) {
                 this.isAndroid.set(true);

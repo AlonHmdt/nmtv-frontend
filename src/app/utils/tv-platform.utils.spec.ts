@@ -52,6 +52,13 @@ describe('detectTvPlatform', () => {
     )).toBe('firetv');
   });
 
+  it('recognizes Vega devices ahead of Android-based Fire TV', () => {
+    const platform = detectTvPlatform('Mozilla/5.0 (Linux; Kepler 1.1; AFTCA002; wv) Mobile Chrome/130.0 Safari/537.36');
+
+    expect(platform).toBe('vega');
+    expect(canInstallApk(platform)).toBeFalse();
+  });
+
   it('detects Android TV and Google TV browsers', () => {
     expect(detectTvPlatform(
       'Mozilla/5.0 (Linux; Android 12; Chromecast) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'

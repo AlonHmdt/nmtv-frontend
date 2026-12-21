@@ -5,19 +5,23 @@
  * Samsung TVs show up as "Samsung" (same as Samsung phones) and LG / Android TV browsers
  * as "Chrome". These patterns pick them out so we can tell how many TV visitors we have.
  */
-export type TvPlatform = 'samsung' | 'lg' | 'firetv' | 'androidtv' | 'hisense' | 'other';
+export type TvPlatform = 'samsung' | 'lg' | 'firetv' | 'androidtv' | 'hisense' | 'vega' | 'roku' | 'appletv' | 'other';
 
 const TV_PATTERNS: ReadonlyArray<[TvPlatform, RegExp]> = [
   // Samsung Tizen: "(SMART-TV; LINUX; Tizen 6.0) ... TV Safari"
   ['samsung', /Tizen/i],
   // LG webOS ("Web0S; Linux/SmartTV") and older NetCast models
   ['lg', /Web0S|webOS|NetCast/i],
+  // Vega's Fire TV devices can also report AFT model codes, so match them first.
+  ['vega', /\b(?:Vega\s?OS|Kepler|AFTCA002|AFTCR001|AFTCL001)\b/i],
   // Amazon Fire TV devices report model codes like AFTMM, AFTKA, AFTSSS
   ['firetv', /\bAFT[A-Z0-9]+\b/],
   // Android TV / Google TV / Sony Bravia browsers
   ['androidtv', /Android TV|GoogleTV|Google TV|CrKey|Chromecast|BRAVIA/i],
   // Hisense VIDAA
   ['hisense', /VIDAA|Hisense/i],
+  ['roku', /\bRoku\b/i],
+  ['appletv', /\bApple[ ]?TV\b|\btvOS\b/i],
   // Anything else that says it is a TV
   ['other', /SMART-?TV|SmartTV|HbbTV|Viera|PhilipsTV|\bTV Safari\b/i],
 ];

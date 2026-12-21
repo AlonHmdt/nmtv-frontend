@@ -19,14 +19,15 @@
     position: relative;
     width: 90%;
     max-width: 400px;
+    max-height: calc(100% - 24px);
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow-y: auto;
     padding-bottom: 24px;
 
-    // Texture, border, and shadow handled by utility classes
-
     animation: slideUp 0.3s ease-out;
+
+    > div { flex: 0 0 auto; }
 
     @media #{$mobile-and-tablet-portrait} {
         width: 95%;
@@ -35,8 +36,26 @@
     }
 }
 
+@media (min-width: 561px) {
+    .modal-content--tv {
+        display: grid;
+        max-width: 620px;
+        grid-template-columns: minmax(0, 1fr) 152px;
+        gap: 16px 20px;
+
+        .modal-header { grid-column: 1 / -1; }
+        .modal-body { margin-right: 0; }
+
+        .support-section--tv {
+            align-self: center;
+            margin-right: 24px;
+            padding: 0;
+        }
+    }
+}
+
 .modal-header {
-    padding: 24px;
+    padding: 20px 52px;
     text-align: center;
     background: rgba(0, 0, 0, 0.2);
     border-bottom: 2px solid rgba(0, 0, 0, 0.5);
@@ -53,7 +72,7 @@
     }
 
     @media #{$mobile-and-tablet-portrait} {
-        padding: 16px;
+        padding-block: 16px;
 
         h2 {
             font-size: 16px;
@@ -73,33 +92,14 @@
     }
 }
 
-.instructions-content {
+.instructions-content,
+.tv-install {
     color: #ccc;
     font-size: 14px;
     line-height: 1.5;
 
     p {
-        margin-bottom: 12px;
-        font-weight: 500;
-    }
-
-    ol {
-        padding-left: 20px;
         margin: 0;
-
-        li {
-            margin-bottom: 8px;
-
-            &:last-child {
-                margin-bottom: 0;
-            }
-        }
-    }
-
-    i {
-        color: #007AFF; // iOS Blue
-        font-size: 14px;
-        margin: 0 2px;
     }
 
     strong {
@@ -108,35 +108,43 @@
     }
 }
 
-.mac-instructions {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 8px;
-
-    .browser-instruction {
-        background: rgba(255, 255, 255, 0.05);
-        padding: 12px;
-        border-radius: 8px;
-
-        strong {
-            display: block;
-            margin-bottom: 4px;
-            color: #FFDD00; // Gold highlight
-        }
-
-        p {
-            margin: 0;
-            font-size: 13px;
-            color: #ccc;
-        }
+.instructions-content {
+    ol {
+        margin: 0;
+        padding-inline-start: 20px;
     }
+
+    li + li { margin-top: 8px; }
+
+    .continue-button { margin-top: 12px; }
 }
 
-// Instructions view
-.instructions-container {
-    display: flex;
-    flex-direction: column;
+.tv-install {
+    display: grid;
+    gap: 12px;
+
+    > .back-button { justify-self: start; margin: 0; }
+    > a { text-decoration: none; }
+}
+
+.tv-help {
+    display: grid;
+    gap: 6px;
+}
+
+.apk-address {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #161616;
+    color: #efce70;
+    font: 600 14px/1.4 'Roboto Mono', monospace;
+    overflow-wrap: anywhere;
+}
+
+.permission-hint,
+.tv-platforms {
+    font-size: 12px;
 }
 
 .back-button {
@@ -201,6 +209,21 @@
         a img {
             height: 32px;
         }
+    }
+}
+
+.support-section--tv {
+    gap: 8px;
+
+    .nmtv-qr {
+        flex: 0 0 auto;
+        padding: 0;
+    }
+
+    .support-title {
+        margin: 0;
+        color: #eee;
+        font: 600 13px/1.4 'Roboto Mono', monospace;
     }
 }
 

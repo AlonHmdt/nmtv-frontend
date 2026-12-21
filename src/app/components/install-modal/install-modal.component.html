@@ -1,97 +1,125 @@
 @if (isOpen()) {
 <div class="modal-backdrop" (click)="close()">
-    <div class="modal-content vintage-texture-bg nmtv-dialog" (click)="$event.stopPropagation()">
+    <div #installDialog class="modal-content vintage-texture-bg nmtv-dialog" [class.modal-content--tv]="showSupportQr"
+        role="dialog" aria-modal="true" aria-label="NMTV installation" (click)="$event.stopPropagation()">
         <button class="nmtv-dialog-close" type="button" aria-label="Close" (click)="close()"></button>
 
         <div class="modal-header nmtv-dialog-heading">
-            <h2>{{ currentView() === 'instructions' ? 'INSTALLATION' : 'GET THE APP' }}</h2>
+            <h2>{{ heading() }}</h2>
         </div>
 
         <div class="modal-body retro-inset-panel">
             @if (currentView() === 'menu') {
-            <div class="nmtv-dialog-choices">
-                <button type="button" class="nmtv-dialog-action nmtv-dialog-choice" (click)="selectThisDevice()">
-                    <i class="bi bi-phone" aria-hidden="true"></i>
-                    <span>Install on this device<span class="nmtv-dialog-choice-description">Add NMTV to your home screen.</span></span>
-                </button>
+                <div class="nmtv-dialog-choices">
+                    <button type="button" class="nmtv-dialog-action nmtv-dialog-choice" data-install-focus (click)="selectThisDevice()">
+                        <i class="bi bi-phone" aria-hidden="true"></i>
+                        <span>Install on this device<span class="nmtv-dialog-choice-description">Add NMTV as a web app.</span></span>
+                    </button>
 
-                <button type="button" class="nmtv-dialog-action nmtv-dialog-choice" (click)="selectAndroidTV()">
-                    <i class="bi bi-tv" aria-hidden="true"></i>
-                    <span>Download for Android TV<span class="nmtv-dialog-choice-description">Get the APK for your TV.</span></span>
-                </button>
-            </div>
+                    <button type="button" class="nmtv-dialog-action nmtv-dialog-choice" (click)="selectAndroidTV()">
+                        <i class="bi bi-tv" aria-hidden="true"></i>
+                        <span>Install on your TV<span class="nmtv-dialog-choice-description">See setup instructions for your TV.</span></span>
+                    </button>
+                </div>
             }
 
             @if (currentView() === 'tv-apk') {
-            <div class="instructions-container">
-                <div class="instructions-content">
-                    <p>Install NMTV on this TV:</p>
-                    <ol>
-                        <li>Install the free <strong>Downloader</strong> app from your TV's app store.</li>
-                        <li>Open it and enter: <strong>{{ SHORT_APK_URL }}</strong></li>
-                        <li>Install the downloaded file and open <strong>NMTV</strong> from your apps.</li>
-                    </ol>
+                <div class="tv-install">
+                    <a class="nmtv-dialog-action nmtv-dialog-action--primary" [href]="ANDROID_TV_APK_URL" data-install-focus
+                        (click)="trackApkDownload('tv')">
+                        <i class="bi bi-download" aria-hidden="true"></i>Download NMTV
+                    </a>
+                    <div class="tv-help">
+                        <p><strong>Download didn’t work?</strong></p>
+                        <ng-container *ngTemplateOutlet="downloaderInstructions" />
+                    </div>
+                    <ng-container *ngTemplateOutlet="permissionHint" />
                 </div>
-            </div>
+            }
+
+            @if (currentView() === 'tv-setup') {
+                <div class="tv-install">
+                    @if (!isStandalone()) {
+                        <ng-container *ngTemplateOutlet="backButton" />
+                    }
+                    <p class="tv-platforms" tabindex="-1" data-install-focus>Android TV · Google TV · Fire TV (Fire OS)</p>
+                    <ng-container *ngTemplateOutlet="downloaderInstructions" />
+                    <ng-container *ngTemplateOutlet="permissionHint" />
+                    <a class="nmtv-dialog-action" [href]="ANDROID_TV_APK_URL" (click)="trackApkDownload('manual')">
+                        <i class="bi bi-download" aria-hidden="true"></i>Download APK for manual transfer
+                    </a>
+                </div>
             }
 
             @if (currentView() === 'instructions') {
-            <div class="instructions-container">
-                <button class="back-button" (click)="backToMenu()">
-                    <i class="bi bi-arrow-left"></i>
-                    <span>Back</span>
-                </button>
+                <ng-container *ngTemplateOutlet="backButton" />
 
-                @if (platform() === 'ios') {
-                <div class="instructions-content">
-                    <p>How to Install:</p>
-                    <ol>
-                        <li>Tap the <strong>Share</strong> icon <i class="bi bi-box-arrow-up"></i> in your browser bar.</li>
-                        <li>Scroll down and tap <strong>Add to Home Screen</strong> <i class="bi bi-plus-square"></i>.</li>
-                        <li>Tap <strong>Add</strong> to finish.</li>
-                    </ol>
+                <div class="instructions-content" tabindex="-1" data-install-focus>
+                    @switch (platform()) {
+                        @case ('ios') {
+                            <ol>
+                                <li>In Safari, tap <strong>Share</strong> <i class="bi bi-box-arrow-up" aria-hidden="true"></i>.</li>
+                                <li>Choose <strong>Add to Home Screen</strong>.</li>
+                                <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+                            </ol>
+                        }
+                        @case ('mac') {
+                            <ol>
+                                <li>In Safari, choose <strong>File › Add to Dock</strong> if available.</li>
+                                <li>Confirm with <strong>Add</strong>.</li>
+                            </ol>
+                        }
+                        @case ('android') {
+                            <ol>
+                                <li>Open NMTV in <strong>Chrome</strong>.</li>
+                                <li>From the menu, choose <strong>Install</strong> or <strong>Add to Home screen</strong>.</li>
+                            </ol>
+                        }
+                        @case ('desktop') {
+                            <p>Look for the install icon in the address bar, or an option to <strong>install this site as an app</strong> in your browser menu.</p>
+                        }
+                        @case ('unavailable') {
+                            <p>You can keep watching NMTV in this browser.</p>
+                        }
+                    }
+                    @if (platform() === 'unavailable') {
+                        <button class="nmtv-dialog-action nmtv-dialog-action--primary continue-button" type="button" (click)="close()">Continue watching</button>
+                    }
                 </div>
-                }
-
-                @if (platform() === 'mac') {
-                <div class="instructions-content">
-                    <p>To install NMTV on your Mac:</p>
-                    <div class="mac-instructions">
-                        <div class="browser-instruction">
-                            <strong>Safari:</strong>
-                            <p>File > Add to Dock...</p>
-                        </div>
-                        <div class="browser-instruction">
-                            <strong>Chrome:</strong>
-                            <p>Click the Install icon <i class="bi bi-download"></i> in the address bar.</p>
-                        </div>
-                    </div>
-                </div>
-                }
-
-                @if (platform() === 'android') {
-                <div class="instructions-content">
-                    <p>How to Install:</p>
-                    <ol>
-                        <li>Tap the <strong>Menu</strong> icon <i class="bi bi-three-dots-vertical"></i> in Chrome.</li>
-                        <li>Tap <strong>Install App</strong> or <strong>Add to Home screen</strong>.</li>
-                        <li>Follow the prompts to finish.</li>
-                    </ol>
-                </div>
-                }
-            </div>
             }
         </div>
 
-        <div class="support-section">
-            <p class="support-text">Enjoying NMTV? Join the support community and help keep the music playing!</p>
-            <a href="https://www.buymeacoffee.com/alonhmdt" target="_blank" rel="noopener noreferrer"
-                data-umami-event="Support Opened" data-umami-event-platform="web" data-umami-event-source="install">
-                <img
-                    src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=&slug=alonhmdt&button_colour=111&font_colour=ffffff&font_family=Bree&outline_colour=ffffff&coffee_colour=FFDD00"
-                    alt="Buy me a coffee" />
-            </a>
-        </div>
+        @if (showSupportQr) {
+            <div class="support-section support-section--tv">
+                <img class="nmtv-qr" src="/images/support-qr-compact.png" width="111" height="111" alt="Buy Me a Coffee QR code" />
+                <p class="support-title">Support NMTV</p>
+            </div>
+        } @else {
+            <div class="support-section">
+                <p class="support-text">Enjoying NMTV? Join the support community and help keep the music playing!</p>
+                <a href="https://www.buymeacoffee.com/alonhmdt" target="_blank" rel="noopener noreferrer"
+                    data-umami-event="Support Opened" data-umami-event-platform="web" data-umami-event-source="install">
+                    <img
+                        src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=&slug=alonhmdt&button_colour=111&font_colour=ffffff&font_family=Bree&outline_colour=ffffff&coffee_colour=FFDD00"
+                        alt="Buy me a coffee" />
+                </a>
+            </div>
+        }
     </div>
 </div>
 }
+
+<ng-template #backButton>
+    <button class="back-button" type="button" (click)="backToMenu()">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>Back
+    </button>
+</ng-template>
+
+<ng-template #downloaderInstructions>
+    <p>On your TV, get <strong>Downloader by AFTVnews</strong> from the app store. Open it and enter:</p>
+    <code class="apk-address">{{ SHORT_APK_URL }}</code>
+</ng-template>
+
+<ng-template #permissionHint>
+    <p class="permission-hint">If prompted, allow installs from the app that opened the file. Then install NMTV.</p>
+</ng-template>

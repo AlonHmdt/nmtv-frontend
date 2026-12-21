@@ -129,11 +129,10 @@ export class ChannelSelectorComponent implements OnInit, OnDestroy {
   private stereoClickTimeout: number | null = null;
 
   showInstallButton = computed(() => {
-    // Hidden in our Android TV app (already installed). In TV browsers, shown only where
-    // the APK can be installed (Fire TV / Android TV); Samsung and LG can't install it.
     if (this.helpersService.isAndroidApp()) return false;
-    if (this.helpersService.isTvBrowser()) return canInstallApk(this.helpersService.getTvPlatform());
-    return true;
+    if (!this.helpersService.isTvBrowser()) return true;
+    const platform = this.helpersService.getTvPlatform();
+    return canInstallApk(platform) || platform === 'other';
   });
 
   isTV(): boolean {
