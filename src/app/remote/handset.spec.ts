@@ -58,6 +58,32 @@ describe('Phone remote', () => {
     expect(find('.accept')).toBeNull();
   });
 
+  it('keeps the party connection status as text during a reconnect and recovery', () => {
+    update({mode:'party'});
+    for (const value of ['Connected', 'Reconnecting', 'Connected']) {
+      status.set(value.toLowerCase());
+      view.detectChanges();
+      const label = find('footer small[aria-live="polite"]');
+      expect(label.textContent.trim()).toBe(value);
+      expect(label.childElementCount).toBe(0);
+    }
+  });
+
+  it('shows one install action in a browser and hides it in a standalone party', () => {
+    const pwa = view.componentInstance.pwa;
+    pwa.isStandalone.set(false);
+    update({mode:'lobby'});
+    expect(find('footer [aria-label="Install app"]')).toBeTruthy();
+    pwa.isStandalone.set(true);
+    view.detectChanges();
+    expect(find('footer [aria-label="Install app"]')).toBeNull();
+    update({mode:'party', setupAvailable:true});
+    expect(find('footer [aria-label="Install app"]')).toBeNull();
+    expect(find('footer [aria-label="About NMTV"]')).toBeTruthy();
+    update({mode:'remote'});
+    expect(find('footer [aria-label="Install app"]')).toBeTruthy();
+  });
+
   it('offers captions only to the party host and reflects the TV preference', () => {
     const button = () => find('[aria-label="Captions/Lyrics (YouTube)"]');
     expect(button()).toBeNull();
@@ -120,10 +146,37 @@ describe('Phone remote', () => {
     expect(find('.option').disabled).toBeTrue();
   });
 
+  it('lets the host vote by photo and dismisses stale photos at the end of a round', () => {
+    update({mode:'party', partyPhase:'open', partyYear:2004, title:'Current track', options:['First — Song','Second — Tune'],
+      ballot:'ABCDEF:3:1', optionIds:['12345678901','12345678902']});
+    expect(find('.panel .choice img')).toBeNull();
+    expect(find('.label').textContent).toContain('2004');
+    find('.photos').click();
+    view.detectChanges();
+    const dialog = find('app-ballot-panel dialog');
+    expect(dialog.open).toBeTrue();
+    dialog.querySelectorAll('.choice')[1].click();
+    expect(phone.send).toHaveBeenCalledOnceWith('partyVote', 'ABCDEF:3:1:1');
+    expect(dialog.open).toBeFalse();
+    find('.photos').click();
+    update({partyPhase:'locked', ballot:'', options:[], optionIds:[], winner:1, resultTitles:['First — Song','Second — Tune'], resultCounts:[2,2]});
+    expect(dialog.open).toBeFalse();
+    expect(find('.label').textContent).toContain('Current track');
+    expect(find('.win-frame .song').textContent).toBe('Tune');
+    expect(find('.draw').textContent).toContain('Tie-break');
+    update({resultCounts:[0,0]});
+    expect(find('.draw').textContent).toContain('No votes');
+    update({partyPhase:'break'});
+    expect(find('.station .song').textContent).toBe('Tune');
+    expect(find('.choice')).toBeNull();
+  });
+
   it('requires explicit host confirmation and hides fullscreen on the APK', () => {
     update({mode:'party', device:'apk', shuffled:true});
     expect(find('.bi-arrows-fullscreen')).toBeNull();
     expect(find('.host-actions button[disabled]')).toBeTruthy();
+    find('.power').click();
+    view.detectChanges();
     find('button.exit').click();
     view.detectChanges();
     expect(phone.send).not.toHaveBeenCalled();

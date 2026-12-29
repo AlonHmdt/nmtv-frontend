@@ -1,0 +1,137 @@
+@let b = ballot();
+@let stage = phase();
+@let outcome = result();
+@let showTrack = ['open','locked','paused','linear'].includes(stage);
+<div class="air" aria-live="polite">
+  <div class="line">
+    <span>{{stage === 'lobby' ? 'Connected' : stage === 'break' ? 'Station break' :
+      stage === 'paused' || stage === 'refresh' ? 'Paused' : stage === 'stalled' ? 'Playback stopped' :
+      stage === 'disconnected' || stage === 'offline' ? 'Signal lost' : stage === 'loading' ? 'Tuning in' : 'On air'}}</span>
+    @if (seconds() !== null) { <span role="timer">Voting ends in {{seconds()}}s</span> }
+    <span>{{b.code}}</span>
+  </div>
+  <div class="label" [class.long-title]="showTrack && b.title.length > 42">
+    <span>{{stage === 'break' ? 'Back in a moment' : stage === 'lobby' ? (host() ? 'Party lobby' : 'Waiting for the host') :
+      stage === 'offline' || stage === 'disconnected' ? 'Reconnecting…' :
+      stage === 'stalled' ? 'Waiting for playback' :
+      stage === 'loading' ? (b.phase === 'loading' ? 'Starting playback' : 'Updating ballot…') : b.title || 'On air'}}</span>
+    @if (!host() && showTrack && hasCredits()) {
+      <button type="button" class="credits-key" aria-haspopup="dialog" aria-label="Song credits"
+        title="Song credits" (click)="openCredits.emit()">
+        <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+      </button>
+    }
+    @if (b.year && showTrack) { <small>{{b.year}}</small> }
+  </div>
+  @if (seconds() !== null) { <div class="track"><div [style.width.%]="(seconds() ?? 0)*100/30"></div></div> }
+</div>
+<section class="panel retro-inset-panel" [class.winner]="stage==='locked'" [class.with-images]="!host() && hasPhotos()">
+  @if (stage === 'loading' || stage === 'disconnected' || stage === 'offline') {
+    <div class="message" role="status">
+      @if (visible()) {
+        <div class="lcd"><div class="segments" aria-hidden="true">
+          @for (segment of segments; track segment) { <i [style.animation-delay.ms]="segment * 85 - 1300"></i> }
+        </div>Tuning in…</div>
+        {{stage === 'offline' ? 'Waiting for the party screen.' : stage === 'disconnected' ?
+          (host() ? 'Reconnecting to your TV…' : 'Reconnecting to the party…') :
+          b.status === 'retrying' ? 'Trying another clip…' : 'Updating your ballot…'}}
+      }
+    </div>
+  } @else if (stage === 'lobby') {
+    <div class="message">
+      <div class="lobby">
+        @if (host() && qr()) { <img [src]="qr()" alt="Scan to join the party"> }
+        <strong>{{participants()}} in the party</strong>
+      </div>
+      @if (host()) { <button class="retro-button start" (click)="start.emit()">▶ Start the music</button> }
+      @else { The music starts when the host is ready. }
+    </div>
+  } @else if (stage === 'locked' && outcome) {
+    <div class="ballot-head">
+      <strong><i class="bi" [class.bi-dice-5]="outcome.tied" [class.bi-trophy]="!outcome.tied"></i> Coming up next</strong>
+      @if (outcome.total) { <span>{{outcome.total}} {{outcome.total===1?'vote':'votes'}}</span> }
+    </div>
+    @if (outcome.tied) {
+      <div class="draw">{{outcome.total ? 'Tie-break · '+outcome.votes+'–'+outcome.lost : 'No votes · Party pick'}}</div>
+    }
+    <div class="win-frame">
+      @if (!host()) { <ng-container *ngTemplateOutlet="art; context: {$implicit:outcome.top.photo}" /> }
+      <div class="score-row"><ng-container *ngTemplateOutlet="score; context: {$implicit:outcome.top, votes:outcome.votes}" /></div>
+    </div>
+    <div class="score-row runner"><ng-container *ngTemplateOutlet="score; context: {$implicit:outcome.other, votes:outcome.lost}" /></div>
+  } @else if (stage === 'break') {
+    <div class="message station" [class.compact]="host()" role="status">
+      @if (outcome) {
+        <strong>Up next</strong>
+        <div class="next">
+          <ng-container *ngTemplateOutlet="art; context: {$implicit:outcome.top.photo}" />
+          <ng-container *ngTemplateOutlet="title; context: {$implicit:outcome.top}" />
+        </div>
+      } @else {
+        <img class="station-logo" src="/images/nmtv-logo-200.png" alt="NMTV">
+        <strong>Stay tuned</strong>
+      }
+    </div>
+  } @else if (stage === 'stalled' || stage === 'linear' || stage === 'refresh') {
+    <div class="message" role="status">
+      @if (stage === 'stalled') { <strong>Playback interrupted</strong>
+        {{host() ? 'Select “Try again” on your TV.' : 'Waiting for the host to resume playback.'}} }
+      @else if (stage === 'refresh') { <strong>Check your TV</strong>Choose whether to keep hosting or end the party. }
+      @else { <strong>Just the music</strong>No vote this round. Enjoy the clip. }
+    </div>
+  } @else {
+    <div class="ballot-head">
+      <strong>{{stage === 'closed' || seconds() === 0 ? 'Voting closed' : 'Pick the next clip'}}</strong>
+      @if (host() && hasPhotos()) {
+        <button class="photos retro-button" aria-label="Photos" aria-haspopup="dialog" [disabled]="disabled()" (click)="open()"><i class="bi bi-images"></i></button>
+      }
+      <span aria-live="polite">{{stage === 'paused' ? 'Paused' : stage === 'closed' || seconds() === 0 ? '' :
+        b.count ? b.count + (b.count === 1 ? ' vote in' : ' votes in') : 'Voting open'}}</span>
+    </div>
+    <ng-container *ngTemplateOutlet="options; context: {$implicit:!host()}" />
+    <div class="status" aria-live="polite">
+      @if (stage === 'paused') { Voting resumes with playback }
+      @else if (seconds() === 0) { Counting votes… }
+      @else if (!b.allowed) { View only }
+      @else if (busy()) { Sending your vote… }
+      @else if (b.vote !== null) {
+        <div class="vote-receipt"><span>✓ Vote counted</span><button [disabled]="disabled()" (click)="choose(null)">Undo</button></div>
+      } @else if (fresh()) { Fresh mix · Vote again }
+    </div>
+  }
+</section>
+<dialog #gallery class="nmtv-dialog vintage-texture-bg" aria-label="Vote by photo" (close)="showing.set(false)">
+  <button class="nmtv-dialog-close" aria-label="Close" (click)="close()"></button>
+  <h2>Tap a photo to vote</h2>
+  @if (seconds() !== null) { <p>Voting ends in {{seconds()}}s</p> }
+  @if (showing()) { <ng-container *ngTemplateOutlet="options; context: {$implicit:true}" /> }
+</dialog>
+<ng-template #options let-photos>
+  <div class="choices">
+    @for (clip of choices(); track $index; let i = $index) {
+      <button data-haptic="vote" class="choice" [class.option]="host()" [attr.aria-pressed]="b.vote===i"
+        [disabled]="disabled()" (click)="choose(i)">
+        @if (photos) { <ng-container *ngTemplateOutlet="art; context: {$implicit:clip.photo}" /> }
+        <span class="info">
+          <b>{{i ? 'B' : 'A'}}</b>
+          <ng-container *ngTemplateOutlet="title; context: {$implicit:clip}" />
+          <strong [hidden]="b.vote!==i">✓</strong>
+        </span>
+      </button>
+    }
+  </div>
+</ng-template>
+<ng-template #art let-src>
+  @if (image(src)) {
+    <span class="art" [style.--still]="'url('+src+')'">
+      <img [src]="src" alt="" draggable="false" referrerpolicy="no-referrer" (error)="unavailable(src)">
+    </span>
+  }
+</ng-template>
+<ng-template #title let-clip>
+  <span class="titles"><span class="song">{{clip.song}}</span>@if (clip.artist) { <span class="artist">{{clip.artist}}</span> }</span>
+</ng-template>
+<ng-template #score let-clip let-votes="votes">
+  <ng-container *ngTemplateOutlet="title; context: {$implicit:clip}" />
+  <div class="score">{{votes}}<small>{{votes===1?'vote':'votes'}}</small></div>
+</ng-template>

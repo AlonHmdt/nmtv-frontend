@@ -4,7 +4,7 @@ import { RemoteService } from './remote/remote.service';
 import { RemoteLifecycle } from './remote/remote-lifecycle';
 import { PlaybackRemoteService } from './remote/playback-remote.service';
 import { RemotePairingComponent } from './remote/remote-pairing.component';
-import { Component, ChangeDetectionStrategy, OnInit, inject } from '@angular/core';
+import { afterNextRender, Component, ChangeDetectionStrategy, Injector, OnInit, inject } from '@angular/core';
 import { environment } from '../environments/environment';
 import { DOCUMENT } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
@@ -20,6 +20,15 @@ import { inject as injectAnalytics } from '@vercel/analytics';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class App implements OnInit {
+  private readonly injector = inject(Injector);
+  private firstRoute = true;
+
+  routeActivated(): void {
+    if (!this.firstRoute) return;
+    this.firstRoute = false;
+    afterNextRender(() => window.dispatchEvent(new Event('nmtv-ready')), { injector: this.injector });
+  }
+
   private pwaService = inject(PwaService); // Initialize PWA service early to catch install prompt
   private helpersService = inject(HelpersService);
   private document = inject(DOCUMENT);

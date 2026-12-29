@@ -24,7 +24,7 @@ button {
   display: flex; gap: 7px; align-items: center; justify-content: center;
   &:disabled {opacity:.55;}
   &:focus-visible {outline: 2px solid #8eff97;}
-  &:not([data-rock]):active {filter: brightness(.8);}
+  &:not([data-rock]):not(.lyric-key):active {filter: brightness(.8);}
   i { font-size: 19px; }
 }
 header,footer,.row,.guests { display:flex; align-items:center; gap:12px; justify-content:space-between; }

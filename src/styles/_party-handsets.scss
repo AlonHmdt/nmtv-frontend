@@ -1,0 +1,120 @@
+// Keep the controls anchored. The ballot alone absorbs changes in content.
+.party-shell:is(.host-phone,.guest-phone) {
+  --pad:14px; --gap:14px; --head:44px; --air:83px; --foot:46px;
+  --sound:136px; --key:48px; --tools:55px; --bar:46px; --receipt:38px;
+  --breathing:clamp(0px,10dvh - 66px,18px);
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--head) var(--air) minmax(0,1fr) var(--key) var(--key) var(--foot);
+  gap:var(--gap);
+  box-sizing:border-box;
+  width:min(100%,414px); height:100dvh; min-height:568px; margin:auto;
+  border:4px solid #161616; border-radius:24px;
+  padding:max(var(--pad),env(safe-area-inset-top)) clamp(10px,4.3vw,18px) max(var(--pad),env(safe-area-inset-bottom));
+  box-shadow:inset 2px 2px 2px #fff2,inset -2px -2px 2px #0009,0 16px 48px #000a;
+  font:600 13px 'Roboto Mono',monospace; color:#ddd;
+
+  @media(max-height:819px) {
+    --pad:11px; --air:76px; --gap:11px; --sound:123px; --tools:51px; --key:46px; --foot:43px; --bar:43px; --receipt:36px;
+  }
+  @media(max-height:741px) {
+    --pad:9px; --air:72px; --gap:9px; --sound:110px; --tools:49px; --key:44px; --foot:41px; --bar:41px; --receipt:34px;
+  }
+  @media(max-height:662px) {
+    --pad:7px; --head:38px; --air:64px; --gap:8px; --sound:100px; --tools:46px; --foot:38px; --bar:36px; --receipt:31px;
+  }
+  @media(max-height:601px) {
+    --pad:6px; --air:61px; --gap:7px; --sound:98px; --tools:44px; --foot:37px; --bar:34px; --receipt:29px;
+  }
+  header {
+    display:grid; align-items:center; grid-template-columns:1fr auto 1fr;
+    padding:0; border:0; box-shadow:none;
+    img {width:43px; filter:grayscale(1); opacity:.84;}
+    strong {grid-area:1/3; text-align:right; font-size:11px; letter-spacing:1px; color:#ccc;}
+  }
+  &.guest-phone header::before {
+    content:''; grid-area:1/2; width:72px; height:18px;
+    background:radial-gradient(#090909 1px,transparent 1.3px) center / 6px 6px;
+    filter:drop-shadow(0 1px #ffffff20);
+  }
+  button.retro-button.lyric-key,.guest-actions button,.host-actions button.retro-button {
+    display:flex; align-items:center; justify-content:center; flex-direction:row;
+    gap:8px; font:700 clamp(10px,3.06vw,12px) 'Roboto Mono',monospace; text-transform:none;
+    min-height:0; padding:2px; border-radius:6px; border:1px solid #161616; color:#e0dbd1;
+    // Match the voting keys and keep the shell texture behind the buttons.
+    background:linear-gradient(#494949,#303030);
+    &:enabled:active {background:linear-gradient(#222,#1a1a1a);}
+    i {font-size:15px;}
+    &:disabled {
+      background:linear-gradient(#343434,#292929); color:#929292; opacity:1; cursor:default;
+      i,small {color:inherit;}
+    }
+  }
+  button.retro-button.lyric-key {
+    padding:0 14px; font-size:15px; touch-action:manipulation;
+    &:focus-visible {outline:3px solid #ffd166; outline-offset:3px;}
+    i:first-child {color:#badca5;}
+    small {margin-left:auto; font-size:10px; font-weight:400; letter-spacing:0; text-transform:none; color:#ccc;}
+    i:last-child {font-size:12px;}
+  }
+  .guest-actions {display:flex; gap:12px; button {flex:1;}}
+  footer {
+    display:flex; justify-content:space-between; align-items:center; padding:0; gap:0;
+    border-top:1px solid #111; box-shadow:inset 0 1px #fff1;
+    app-guest-exit {margin:0;}
+  }
+  &.guest-phone footer nav {
+    display:flex; align-items:center;
+    button,.corner-action {
+      display:grid; place-items:center; width:clamp(37px,11vw,44px); height:44px;
+      border:0; border-radius:50%; padding:0; cursor:pointer; background:none; color:#bcbcbc;
+      &:hover,&:focus-visible {color:white;}
+      &:disabled {cursor:default; opacity:.5;}
+    }
+    i,.corner-lamp {
+      display:grid; place-items:center; width:31px; height:31px; font-size:14px;
+      border-radius:50%; background:#181818; border:1px solid #414141; box-shadow:0 2px 3px #0007;
+    }
+    app-share-corner {position:relative;}
+    .corner-copy-feedback {position:absolute; bottom:100%; left:50%; transform:translateX(-50%);}
+  }
+  .song-dialog {
+    width:min(92vw,380px); max-height:86dvh; margin:auto; padding:22px 14px;
+    color:#eee; border:4px solid #181818; border-radius:22px;
+    .credits-heading {
+      margin-bottom:8px; font-size:11px; letter-spacing:1.2px;
+      text-transform:uppercase; color:#badca5;
+    }
+    h2 {font-size:16px; padding-right:36px; overflow-wrap:anywhere;}
+    .credits-list {
+      display:grid; grid-template-columns:fit-content(38%) minmax(0,1fr); gap:10px 12px;
+      margin:20px 0; font-size:14px; font-weight:400; line-height:1.4; overflow-wrap:anywhere;
+      dt {color:#eacd8b;}
+      dd {margin:0; color:#ccc;}
+    }
+    iframe {display:block; width:100%; height:50dvh; border:0; background:white; margin-block:12px;}
+    a {color:#badca5;}
+    &::backdrop {background:#000b;}
+  }
+  &.host-phone {
+    --breathing:clamp(0px,9dvh - 61px,14px);
+    grid-template-rows:var(--head) var(--air) minmax(0,1fr) var(--sound) var(--key) var(--tools) var(--foot);
+    header .power {width:var(--head); height:var(--head); min-height:0;}
+    .controls {grid-template-columns:24% 28% 48%; padding:0 0 5px;}
+    .rocker {height:calc(var(--sound) - 7px);}
+    .host-actions {
+      display:grid; width:100%;
+      align-content:center; gap:min(var(--gap),12px);
+      grid-template-rows:repeat(2,min(49px,calc((var(--sound) - 16px)/2)));
+    }
+    .tools {
+      gap:8px; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:minmax(0,1fr);
+      button.display-key.nmtv-toggle-key {grid-column:auto; min-height:0; letter-spacing:0; padding:0; font-size:clamp(9px,2.55vw,10px);}
+    }
+    footer {
+      small {font-size:9px; letter-spacing:.3px;}
+      nav :is(button,a) {width:clamp(32px,10vw,41px); padding:0;}
+      .plain {padding:0; font-size:clamp(10px,2.8vw,11px);}
+    }
+  }
+}

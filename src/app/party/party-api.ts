@@ -15,6 +15,9 @@ export interface RoomState {
     credits?: { url: string; rows: { role: string; names: string }[] };
   };
   options: string[];
+  optionIds?: string[];
+  retrying?: boolean;
+  hostDelayed?: boolean;
   vote: number | null;
   voteCount?: number;
   canVote?: boolean;

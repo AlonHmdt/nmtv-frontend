@@ -1,3 +1,4 @@
+import { hostBallot } from '../party/party-handset';
 import { BallotPanel } from '../party/ballot-panel';
 import { PartyChannels } from '../components/party-intro/party-channels';
 import { HandsetLyrics } from './handset-lyrics';
@@ -13,6 +14,7 @@ import { PartyInviteDetailsComponent } from '../components/party-invite/party-in
 import { getNavigationChannels } from '../models/video.model';
 import { buildShareLink, toShareableChannel } from '../utils/share-link.utils';
 import { consumeInvitation } from './invitation';
+import { PwaService } from '../services/pwa.service';
 import { RemoteService } from './remote.service';
 import { RotatePhone } from './rotate-phone';
 import { PLAYBACK_CONFIRMATION_TEXT, RemoteAction, remoteConfirmKey } from './protocol';
@@ -26,7 +28,11 @@ import { PLAYBACK_CONFIRMATION_TEXT, RemoteAction, remoteConfirmKey } from './pr
 export class Handset {
   private readonly router = inject(Router);
   readonly remote = inject(RemoteService);
+  readonly pwa = inject(PwaService);
   readonly state = this.remote.state;
+  private readonly pendingBallot = signal('');
+  readonly voting = computed(() => !!this.pendingBallot() && this.pendingBallot() === this.state().ballot);
+  readonly partyView = computed(() => hostBallot(this.state()));
   readonly channels = getNavigationChannels(false);
   readonly reconnecting = computed(() => this.remote.status() === 'reconnecting');
   readonly mode = computed(() => {
@@ -41,7 +47,7 @@ export class Handset {
   readonly guestQr = signal('');
   private readonly copyFeedback = createCopyFeedback();
   readonly copied = this.copyFeedback.visible;
-  readonly prompt = signal<'disconnect'|'power'|'invite'|'end'|'share'|'setup'|'mix'>('disconnect');
+  readonly prompt = signal<'disconnect'|'power'|'invite'|'end'|'share'|'setup'|'mix'|'lyrics'|'power-menu'>('disconnect');
   readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
   readonly notice = signal<{message:string;confirmOnTv:boolean} | null>(null);
   protected readonly confirmKey = computed(() => remoteConfirmKey(this.state().device));
@@ -81,6 +87,15 @@ export class Handset {
 
   constructor() {
     this.remote.startPhone(consumeInvitation());
+    effect(cleanup => {
+      if (!this.pendingBallot()) return;
+      if (!this.voting() || this.reconnecting() || this.feedback()) {
+        this.pendingBallot.set('');
+        return;
+      }
+      const timer = setTimeout(() => this.pendingBallot.set(''), 5000);
+      cleanup(() => clearTimeout(timer));
+    });
     effect(onCleanup => {
       const url = this.invite();
       this.guestQr.set('');
@@ -165,7 +180,9 @@ export class Handset {
 
   vote(choice: number | null) {
     const {ballot, vote} = this.state();
-    if (!this.reconnecting() && !this.state().tuning && ballot && choice !== vote) this.send('partyVote', ballot + ':' + (choice ?? 'x'));
+    if (!this.remote.online() || this.voting() || this.state().tuning || !ballot || choice === vote) return;
+    this.pendingBallot.set(ballot);
+    this.send('partyVote', ballot + ':' + (choice ?? 'x'));
   }
 
   async shareInvite() {

@@ -130,6 +130,24 @@ describe('Party host remote', () => {
     expect(party.participants()).toBe(4);
   });
 
+  it('keeps the ballot and tells the phone when there is no fresh pair', async () => {
+    create();
+    await party.enter();
+    phone.online.set(true);
+    const current: RoomState = {...room, phase:'open', options:['A','B'], vote:0, voteCount:1};
+    party.state.set(current);
+    fixture.detectChanges();
+    fetchSpy.and.callFake(async (url: string) => url.endsWith('/event')
+      ? {ok:false, status:409, json:async () => ({error:'No fresh pair available'})}
+      : {ok:true, json:async () => current});
+    send('partyShuffle');
+    await party['events'];
+    expect(phone.state().feedback).toBe('No fresh pair available');
+    expect(party.state()?.options).toEqual(['A','B']);
+    expect(party.state()?.vote).toBe(0);
+    expect(party.notice()).toBe('');
+  });
+
   it('mirrors guest and ballot changes without sending credentials or QR bytes', async () => {
     create();
     await party.enter();
@@ -155,7 +173,7 @@ describe('Party host remote', () => {
     party.state.update(state => ({...state!, shaken: true}));
     fixture.detectChanges();
     send('partyShuffle');
-    expect(event).toHaveBeenCalledOnceWith('shake');
+    expect(event).toHaveBeenCalledOnceWith('shake', room.play, undefined, true);
     expect(phone.state().shuffled).toBeTrue();
     party.state.set({...room, phase: 'paused', options: ['C', 'D']});
     fixture.detectChanges();

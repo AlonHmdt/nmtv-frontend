@@ -104,77 +104,70 @@
       }
     } @else {
       <app-rotate-phone />
-      <section appRemotePress class="guest-stage handset">
-        <div class="guest-remote vintage-texture-bg">
-          <header class="handset-head"><img src="/images/nmtv-logo-200.png" alt="NMTV"><h1>PARTY MODE</h1></header>
-          <div class="remote-display" aria-live="polite">
-            <div class="display-head"><span class="lamp"></span>{{room.phase==='lobby'?'CONNECTED':'ON AIR'}}
-              @if (room.phase === 'open' && !syncingVotes() && seconds() !== null) {
-                <span class="time-left" role="timer">{{seconds()}}s left</span>
-              }
-              <small>{{room.code}}</small></div>
-            @if (room.phase==='lobby') { <h2>Waiting for the host</h2><p>{{participants()}} in the party</p> }
-            @else if (room.result && room.phase === 'locked' && !room.now.bumper) {
-              <div class="guest-result" role="status">
-                <p>{{room.result.tied ? '' : '🏆 '}}Coming up next</p>
-                <h2>{{room.result.title}}</h2>
-                <p class="guest-winner-votes">@if (room.result.tied) { {{ drawLabel(room.result.counts) }} } @else { {{room.result.counts[room.result.winner]}} {{room.result.counts[room.result.winner] === 1 ? 'vote' : 'votes'}} }</p>
-                <p class="guest-other-choice">
-                  {{room.result.titles[1 - room.result.winner]}}
-                  <strong>{{room.result.counts[1 - room.result.winner]}} {{room.result.counts[1 - room.result.winner] === 1 ? 'vote' : 'votes'}}</strong>
-                </p>
-              </div>
-            }
-            @else {
-              <h2>{{room.now.title}}</h2>
-              @if (!room.now.bumper && room.now.year; as year) { <p class="clip-year">({{year}})</p> }
-            }
-          </div>
-          @if (room.canVote !== false && (room.phase === 'open' || room.phase === 'paused' || room.phase === 'loading' || syncingVotes())) {
-            <app-ballot-panel [count]="room.voteCount ?? 0" [paused]="room.phase === 'paused'"
-              [waiting]="syncingVotes() || room.phase === 'loading'">
-              <div class="choices">
-                @for (title of room.options; track $index) {
-                  <button data-haptic="vote" class="choice" [class.active]="room.vote===$index" [attr.aria-pressed]="room.vote===$index" [disabled]="busy()||syncingVotes()||room.phase!=='open'" (click)="vote($index)">
-                    <b>{{$index===0?'A':'B'}}</b><span>{{title}}</span>@if(room.vote===$index){<strong>✓</strong>}
-                  </button>
-                }
-              </div>
-              @if(room.vote!==null){<div class="receipt"><span aria-live="polite">✓ Vote counted</span><button (click)="vote(null)" [disabled]="busy()||syncingVotes()||room.phase!=='open'">Undo</button></div>}
-            </app-ballot-panel>
-          } @else if(room.phase==='stalled') {<p>Waiting for the host to resume playback.</p>}
-          @for (genius of room.songInfo?.genius ? [room.songInfo!.genius!] : []; track genius.id) {
-            <details #lyrics appExpandLyrics class="song-lyrics" (toggle)="lyrics.open && trackLyrics(true)">
-              <summary #lyricsSummary class="retro-button"><span aria-hidden="true" class="lyrics-icon">♫</span> Lyrics <small>via Genius</small></summary>
-              @defer (on interaction(lyricsSummary)) {
-                <iframe [src]="lyricsFrame()" [title]="room.now.title + ' — lyrics on Genius'"
-                  sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
-                <a [href]="genius.url" target="_blank" rel="noopener noreferrer">Open on Genius ↗</a>
-              }
-            </details>
-          }
-          @if (room.songInfo?.credits; as credits) {
-            <details class="song-credits">
-              <summary>Song credits</summary>
-              <dl>@for (row of credits.rows; track row.role) {<dt>{{row.role}}</dt><dd>{{row.names}}</dd>}</dl>
-              <a [href]="credits.url" target="_blank" rel="noopener noreferrer">MusicBrainz ↗</a>
-            </details>
-          }
-          <div class="remote-actions">
-            <button class="retro-button invite-key" (click)="showInvite()">Invite friends</button>
-            @if (!pwa.isStandalone()) {
-              <button class="retro-button install-key" (click)="installApp()">Install NMTV</button>
-            }
-          </div>
-          @if (!pwa.isStandalone() && installHint(); as hint) { <p class="install-hint" role="status">{{hint}}</p> }
-          <app-guest-exit (confirmed)="leaveAsGuest()" />
+      <app-about-modal #about />
+      <app-install-modal #install />
+      <section appRemotePress class="party-shell guest-phone vintage-texture-bg">
+        <header><img src="/images/nmtv-logo-200.png" alt="NMTV"><strong>PARTY MODE</strong></header>
+        @let genius = room.songInfo?.genius;
+        @let credits = room.songInfo?.credits;
+        @if (guestView(); as view) {
+          <app-ballot-panel [ballot]="view" [waiting]="syncingVotes()" [disconnected]="connectionInterrupted()"
+            [hasCredits]="!!credits?.rows?.length" (openCredits)="openSong('credits')"
+            [busy]="busy()" [participants]="participants()" (pick)="vote($event)" />
+        }
+        <button class="retro-button lyric-key" [disabled]="!genius" aria-haspopup="dialog" (click)="openSong('lyrics')">
+          <i class="bi bi-music-note-beamed"></i>Lyrics <small>via Genius</small><i class="bi bi-chevron-down"></i>
+        </button>
+        <div class="guest-actions">
+          <button class="retro-button" (click)="showInvite()"><i class="bi bi-person-plus"></i>Invite friends</button>
         </div>
+        <footer>
+          <nav aria-label="Quick actions">
+            <button aria-label="About NMTV" title="About NMTV" (click)="about.open()">
+              <i class="bi bi-lightbulb" aria-hidden="true"></i>
+            </button>
+            <app-support-corner />
+            @if (!pwa.isStandalone()) {
+              <button aria-label="Install app" title="Install NMTV" (click)="install.open()">
+                <i class="bi bi-download" aria-hidden="true"></i>
+              </button>
+            }
+            @if (clipShare(); as target) {
+              <app-share-corner [target]="target" />
+            } @else {
+              <button disabled aria-label="Share what's playing" title="Share this clip">
+                <i class="bi bi-share-fill" aria-hidden="true"></i>
+              </button>
+            }
+          </nav>
+          <app-guest-exit (confirmed)="leaveAsGuest()" />
+        </footer>
+        <dialog #songDialog class="song-dialog vintage-texture-bg nmtv-dialog nmtv-dialog--padded"
+          [attr.aria-label]="songView() === 'credits' ? 'Song credits' : 'Lyrics'"
+          (close)="songView.set(null)">
+          <button class="nmtv-dialog-close" aria-label="Close" (click)="songDialog.close()"></button>
+          @if (songView() === 'credits' && credits) {
+            <div class="credits-heading">Song credits</div>
+            <h2>{{room.now.title}}</h2>
+            <dl class="credits-list">
+              @for (row of credits.rows; track row.role) {<dt>{{row.role}}</dt><dd>{{row.names}}</dd>}
+            </dl>
+            <a [href]="credits.url" target="_blank" rel="noopener noreferrer">MusicBrainz ↗</a>
+          } @else if (songView() === 'lyrics' && genius) {
+            <h2>{{room.now.title}}</h2>
+            <iframe [src]="lyricsFrame()" [title]="room.now.title + ' — lyrics on Genius'"
+              sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+            <a [href]="genius.url" target="_blank" rel="noopener noreferrer">Open on Genius ↗</a>
+          }
+        </dialog>
       </section>
     }
-    <div class="corner-actions" [style.visibility]="tuning() ? 'hidden' : null">
-      @if (clipShare(); as target) { <app-share-corner [target]="target" /> }
-      <app-support-corner />
-    </div>
+    @if (host) {
+      <div class="corner-actions" [style.visibility]="tuning() ? 'hidden' : null">
+        @if (clipShare(); as target) { <app-share-corner [target]="target" /> }
+        <app-support-corner />
+      </div>
+    }
   } @else if (!tuning()) {
     <section appRemotePress class="guest-stage">
       <div class="guest-remote vintage-texture-bg">

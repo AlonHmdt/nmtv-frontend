@@ -1,7 +1,9 @@
 import { PlaybackCheck, PlaybackSample } from '../remote/playback-check';
 import { BallotPanel } from './ballot-panel';
 import { RemotePress } from '../remote/remote-press';
-import { ExpandLyrics } from '../remote/expand-lyrics';
+import { guestBallot, partyDisplay } from './party-handset';
+import { AboutModalComponent } from '../components/about-modal/about-modal.component';
+import { InstallModalComponent } from '../components/install-modal/install-modal.component';
 import { GuestExitComponent } from './guest-exit.component';
 import { PlaybackOverlayComponent } from '../components/playback-overlay/playback-overlay.component';
 import { PlaybackNoticeComponent } from '../components/video-player/playback-notice.component';
@@ -49,7 +51,7 @@ const ROOM_TIMEOUT = 'Room updates timed out. Reconnecting…';
 type ExitAction = Extract<RemoteAction, 'partyEnd' | 'powerOff' | 'watch'>;
 
 @Component({
-  standalone: true, imports:[BallotPanel, RemotePress, ExpandLyrics, GuestExitComponent, PlaybackOverlayComponent, PlaybackNoticeComponent, RotatePhone, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
+  standalone: true, imports:[BallotPanel, RemotePress, GuestExitComponent, AboutModalComponent, InstallModalComponent, PlaybackOverlayComponent, PlaybackNoticeComponent, RotatePhone, ChannelSelectorComponent, ShareCornerComponent, SupportCornerComponent, CopyFeedbackComponent, PartyInviteDetailsComponent],
   selector: 'app-party',
   templateUrl: './party.component.html',
   styleUrls: ['../../styles/_broadcast-brand.scss', './party.component.scss', './party-banners.scss'],
@@ -74,6 +76,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       ? this.sanitizer.bypassSecurityTrustResourceUrl('/embeds/genius.html#' + id)
       : null;
   });
+  @ViewChild('songDialog') songDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('screen', { static: true }) screen!: ElementRef<HTMLElement>;
   state = signal<RoomState | null>(null);
   readonly voteLabel = computed(() => {
@@ -113,6 +116,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   private countdownTimer?: number;
   private noticeTimer?: number;
   private pollErrorMessage?: string;
+  private phoneFeedbackTimer?: number;
   private lockTimer?:number;
   readonly clipShare = computed(() => {
     const clip = this.state()?.now;
@@ -126,7 +130,12 @@ export class PartyComponent implements OnInit, OnDestroy {
   readonly showVolume = signal(false);
   private maskTimer?: number;
   private volumeTimer?: number;
-  private connectionInterrupted = false;
+  readonly connectionInterrupted = signal(false);
+  readonly guestView = computed(() => {
+    const room = this.state();
+    return room ? guestBallot(room) : null;
+  });
+  readonly songView = signal<'lyrics' | 'credits' | null>(null);
   private readonly playbackCheck = new PlaybackCheck(
     this.playback, () => this.readPlayback(), () => this.player.resume(),
     () => {
@@ -136,13 +145,6 @@ export class PartyComponent implements OnInit, OnDestroy {
   );
   protected userMuted = false;
   readonly pwa = inject(PwaService);
-  installHint = signal('');
-  async installApp() {
-    if (this.pwa.installPrompt()) { await this.pwa.promptInstall(); return; }
-    this.installHint.set(this.pwa.isIOS()
-      ? 'In Safari, tap Share, then Add to Home Screen. Keep the room code for your first launch.'
-      : 'Open the browser menu and choose Install app or Add to Home screen, if available. You can also open the invite link in an installed NMTV app.');
-  }
   async refreshDecision(end:boolean) {
     if (!this.session || this.busy()) return;
     if(end) {
@@ -336,7 +338,9 @@ export class PartyComponent implements OnInit, OnDestroy {
         const volume = this.volumeLevel();
         const invite = this.invite()?.url ?? '';
         const lyrics = room?.songInfo?.genius?.url ?? '';
+        const display = partyDisplay(room, this.connectionInterrupted() ? 'offline' : this.panel() === 'refresh' ? 'refresh' : '');
         untracked(() => this.phone.update({
+          ...display,
           off: false,
           mode: !room || room.phase === 'lobby' ? 'lobby' : 'party',
           partyEnabled: environment.partyMode,
@@ -405,7 +409,7 @@ export class PartyComponent implements OnInit, OnDestroy {
         this.toggleCaptions();
         break;
       case 'partyShuffle':
-        if (room?.phase === 'open' && !room.shaken) this.sendEvent('shake');
+        if (!this.connectionInterrupted() && room?.phase === 'open' && !room.shaken) this.sendEvent('shake',room.play,undefined,true);
         break;
       case 'volumeUp':
       case 'volumeDown':
@@ -497,6 +501,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
 
   private updateCountdown() {
+    if (!this.host) return;
     clearTimeout(this.countdownTimer);
     const deadline = this.state()?.deadline;
     if (document.hidden || !deadline) {
@@ -510,6 +515,15 @@ export class PartyComponent implements OnInit, OnDestroy {
       const delay = seconds > 30 ? remaining - 30000 : remaining - (seconds - 1) * 1000;
       this.countdownTimer = window.setTimeout(() => this.updateCountdown(), delay);
     }
+  }
+
+  openSong(view: 'lyrics' | 'credits') {
+    const dialog = this.songDialog?.nativeElement;
+    const info = this.state()?.songInfo;
+    if (!dialog || !(view === 'credits' ? info?.credits?.rows.length : info?.genius)) return;
+    this.songView.set(view);
+    dialog.showModal();
+    if (view === 'lyrics') this.trackLyrics(true);
   }
 
   private lyricsAvailablePlay?: number;
@@ -608,6 +622,11 @@ export class PartyComponent implements OnInit, OnDestroy {
     } else if (this.joinBursts().length) {
       this.joinBursts.set([]);
     }
+    if (next.play !== prev?.play || next.now.id !== prev?.now.id ||
+        (this.songView() === 'credits' && !next.songInfo?.credits?.rows.length) ||
+        (this.songView() === 'lyrics' && !next.songInfo?.genius)) {
+      this.songDialog?.nativeElement.close();
+    }
     this.state.set(next);
     this.trackLyrics();
     if (next.deadline !== prev?.deadline) this.updateCountdown();
@@ -660,6 +679,13 @@ export class PartyComponent implements OnInit, OnDestroy {
     });
   }
 
+  private phoneFeedback(message: string) {
+    if (!this.active || !this.hostRemoteConnected()) return;
+    clearTimeout(this.phoneFeedbackTimer);
+    this.phone.update({feedback: message});
+    this.phoneFeedbackTimer = window.setTimeout(() => this.phone.update({feedback: ''}), 3000);
+  }
+
   private failed(error: unknown, fromPoll = false) {
     if (!this.active) return;
     clearTimeout(this.noticeTimer);
@@ -684,6 +710,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
   private reset() {
     this.syncingVotes.set(false);
+    this.songView.set(null);
     this.lyricsAvailablePlay = undefined;
     this.lyricsOpenedPlay = undefined;
     if (!this.host) localStorage.removeItem('party.lastGuest');
@@ -711,16 +738,16 @@ export class PartyComponent implements OnInit, OnDestroy {
     this.invite.set(null);
     this.loadingInviteFor = undefined;
     this.player.dispose();
-    this.connectionInterrupted = false;
+    this.connectionInterrupted.set(false);
     this.mediaPlay = 0; this.tuned.set(false);
   }
   @HostListener('window:offline')
   onOffline() {
+    if (this.session) this.connectionInterrupted.set(true);
     if (this.host && this.session) {
       this.pollErrorMessage = 'Connection interrupted. Trying again.';
       this.notice.set(this.pollErrorMessage);
       this.player.connectionLost();
-      this.connectionInterrupted = true;
       this.playbackCheck.reset();
     }
   }
@@ -739,9 +766,9 @@ export class PartyComponent implements OnInit, OnDestroy {
       if (this.session === session) {
         if (this.notice() === this.pollErrorMessage || (this.host && this.notice() === ROOM_TIMEOUT)) this.notice.set('');
         this.pollErrorMessage = undefined;
-        if (this.host && this.connectionInterrupted) {
-          this.connectionInterrupted = false;
-          this.playbackCheck.schedule();
+        if (this.connectionInterrupted()) {
+          this.connectionInterrupted.set(false);
+          if (this.host) this.playbackCheck.schedule();
         }
         this.apply(state);
         if (!this.refreshOnReturn) this.syncingVotes.set(false);
@@ -760,7 +787,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       }
     } catch (error) {
       if (this.session === session) {
-        const interrupted = this.host && (navigator.onLine === false ||
+        const interrupted = (navigator.onLine === false ||
           error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError') ||
           (error instanceof PartyError && error.status >= 500));
         if (interrupted) this.onOffline();
@@ -777,7 +804,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   async vote(choice: number | null) {
     const state = this.state(),
       session = this.session;
-    if (!state || !session || this.busy() || this.syncingVotes() || (this.host ? !this.hostBallot(state) : state.canVote === false)) return;
+    if (!state || !session || this.connectionInterrupted() || this.busy() || this.syncingVotes() || (this.host ? !this.hostBallot(state) : state.canVote === false)) return;
     this.busy.set(true);
     this.notice.set('');
     try {
@@ -796,6 +823,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       if(choice!==state.vote) this.track(choice===null?'Vote Removed':state.vote===null?'Vote Cast':'Vote Changed');
     } catch (error) {
       this.failed(error);
+      if (this.host) this.phoneFeedback('Could not confirm your vote. Checking the ballot…');
       await this.poll();
     } finally {
       this.busy.set(false);
@@ -806,7 +834,7 @@ export class PartyComponent implements OnInit, OnDestroy {
       }
     }
   }
-  sendEvent(action: string, play = this.state()?.play, remaining?: number) {
+  sendEvent(action: string, play = this.state()?.play, remaining?: number, fromPhone = false) {
     const session = this.session,
       round = this.state()?.round;
     if (!this.host || !session || !play) return;
@@ -840,6 +868,11 @@ export class PartyComponent implements OnInit, OnDestroy {
           if (this.notice() !== 'Fresh mix. Vote on the new pair.') this.notice.set('');
         }
       } catch (error) {
+        if (fromPhone && action === 'shake' && error instanceof PartyError && error.status === 409 && this.hostRemoteConnected()) {
+          this.phoneFeedback(error.message);
+          void this.poll();
+          return;
+        }
         this.failed(error);
         if (action === 'error' && session === this.session && this.state()?.play === play && this.mediaPlay > play) {
           // The request may have reached the server. Reconcile with its next snapshot.
@@ -865,7 +898,7 @@ export class PartyComponent implements OnInit, OnDestroy {
   }
 
   private readPlayback(): PlaybackSample | undefined {
-    if (!this.active || !this.host || document.hidden || this.connectionInterrupted ||
+    if (!this.active || !this.host || document.hidden || this.connectionInterrupted() ||
         navigator.onLine === false || this.playbackSuspended()) return;
     const audio = this.player.playbackState();
     if (!audio) return;
@@ -1025,9 +1058,11 @@ export class PartyComponent implements OnInit, OnDestroy {
     }
   }
   ngOnDestroy() {
+    clearTimeout(this.phoneFeedbackTimer);
     if (this.host && this.phone.enabled) {
       this.playback.dismissNotice();
       this.phone.update({
+        ...partyDisplay(null), feedback: '',
         mode: 'remote', participants: 0, voteCount: 0, tuning: false, roomCode: '', invite: '', options: [], shuffled: false, ballot: '', vote: null,
         title: '', videoId: '', lyrics: '', partyCaptions: false,
       });

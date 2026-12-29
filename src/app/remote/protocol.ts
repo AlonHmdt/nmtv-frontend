@@ -1,3 +1,4 @@
+import type { RoomState } from '../party/party-api';
 export type RemoteAction = 'powerOn'|'powerOff'|'watch'|'volumeUp'|'volumeDown'|'mute'|'channelUp'|'channelDown'|'tune'|'fullscreen'|'vcr'|'partyIntro'|'partyToggle'|'partyCancel'|'partyEnter'|'partyStart'|'partyCaptions'|'partyVote'|'partyShuffle'|'partyEnd'|'mixRead'|'mixSave'|'lyrics'|'setup';
 export interface RemoteCommand {action:RemoteAction; value?:string}
 export const PLAYBACK_CONFIRMATION_TEXT = {
@@ -28,6 +29,15 @@ export interface RemoteState {
   participants?:number;
   voteCount?:number;
   tuning?:boolean;
+  partyYear?: number | null;
+  partyPhase?: RoomState['phase'] | '';
+  partyStatus?: '' | 'offline' | 'retrying' | 'refresh';
+  deadline?: number | null;
+  optionIds?: string[];
+  resultTitles?: string[];
+  resultCounts?: number[];
+  winner?: number | null;
+  winnerId?: string;
   roomCode?:string;
   invite?:string;
   options?:string[];
